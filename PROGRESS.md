@@ -62,13 +62,18 @@ Run requirement:
   (spec 9.4 named user agent with a contact). Without either, it stops with
   `MissingContactError`.
 
-In progress (wave 1, parallel workers):
-- [ ] Legistar adapter with fixture-replay tests (spec 9.2, 9.4)
-- [ ] Polite HTTP client, `snapshot.ts` (sha256), `archive.ts`
-- [ ] Watcher (posting window: first seen / last seen absent)
-- [ ] AI reader (spec 7): `cant_tell` with no API key, schema and quote checks
-- [ ] In-memory repo and review queue (two approvals)
-- [ ] Public pages
+Done in wave 2 (commit a62e897) and wave 3 (commit e8e5c93):
+- [x] Legistar adapter with fixture-replay tests, token redaction, 50-page cap (spec 9.2, 9.4)
+- [x] Polite HTTP client (robots.txt, 5 s per host, backoff, named UA with contact),
+      `snapshot.ts` (sha256), `archive.ts` (Save Page Now, never throws)
+- [x] Watcher: posting window (first seen / last seen absent); a failed download is unknown, not absent
+- [x] End-to-end pipeline `runPoll`: fixture in, draft flag out
+- [x] AI reader (spec 7): Can't tell with no API key, schema, quote and banned-word checks
+- [x] In-memory repo, review queue (two distinct approvals, edits reset approvals), clerk replies
+- [x] Public pages and the 8-field evidence card; unreviewed results show "Under review"
+- [x] Rules: Intl-only `toInstant`; uncertain TX/MA days as alternative readings (0002);
+      CA per-section citations; FL school-board rule for any meeting type with two readings
+- Final state, verification output and known gaps: docs/BUILD_STATUS.md.
 
 Open decisions for the owner:
 - 0001 (still open): downgrade to Note when the posting place is unconfirmed
@@ -84,13 +89,13 @@ Time: estimate and actual not recorded for this session.
 
 | # | Slice | Status |
 |---|---|---|
-| M0 | Repo, CLAUDE.md, settings, hooks, sandbox, CI | partial: CLAUDE.md and settings done; hooks, sandbox, CI, Supabase starter not done |
+| M0 | Repo, CLAUDE.md, settings, hooks, sandbox, CI | partial: CLAUDE.md, settings and CI (`.github/workflows/ci.yml`) done; hooks, sandbox, Supabase starter not done |
 | M1 | Rule packs and deadline code; 40+ statute-based cases per state | code done; per-state counts in docs/BUILD_STATUS.md; owner review of the strict business-day reading pending |
-| M2 | Legistar collector for one body | in progress |
-| M3 | Timing check end to end with flags (fixture in, draft flag out) | in progress |
-| M4 | Clarity and closed-session AI checks (section 10 targets) | in progress (reader only) |
-| M5 | Review queue and replies; RLS tests | in progress (queue only) |
-| M6 | Public pages and evidence cards; Playwright, accessibility | in progress (pages only) |
+| M2 | Legistar collector for one body | done on fixtures; no live run yet |
+| M3 | Timing check end to end with flags (fixture in, draft flag out) | done |
+| M4 | Clarity and closed-session AI checks (section 10 targets) | reader done; no eval set or section 10 measurements yet |
+| M5 | Review queue and replies; RLS tests | queue and replies done (in-memory); RLS not done |
+| M6 | Public pages and evidence cards; Playwright, accessibility | pages and evidence card done; Playwright and automated accessibility tests not done |
 | M7 | Alerts and Spanish summaries | not started; also takes the deferred Follow button and ZIP search |
 | M8 | Clerk pre-flight | not started |
 | M9 | Hardening, security checklist (14.6), 2-week pilot | not started |

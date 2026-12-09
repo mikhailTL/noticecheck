@@ -10,6 +10,8 @@ import HowItWorksPage from "../../app/how-it-works/page";
 import NotFound from "../../app/not-found";
 import { listRulePacks } from "@/rules/loadPack";
 import { getSeededRepo } from "@/data/seed";
+import { PHYSICAL_POSTING_NOTE } from "@/rules/evaluate";
+import { checksForMeeting, underReviewCheckIds } from "@/components/lookup";
 
 const BANNED = [/\bviolations?\b/i, /\billegal/i, /broke the law/i];
 const attr = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
@@ -95,6 +97,24 @@ describe("no raw engine or pack text in public pages (W12-4)", () => {
       const text = renderPage(el);
       for (const raw of RAW) expect(text, raw).not.toContain(raw);
       for (const re of BANNED) expect(text).not.toMatch(re);
+    });
+  }
+});
+
+describe("body pages carry the physical-posting caveat (W12-8)", () => {
+  const repo = getSeededRepo();
+  for (const b of repo.listBodies()) {
+    it(`/bodies/${b.id} shows the note exactly when a timing result is shown`, () => {
+      const html = renderToStaticMarkup(React.createElement(BodyPage, { params: { id: b.id } }));
+      const text = visibleText(html);
+      const showsTiming = repo.listMeetingsForBody(b.id).some((m) => {
+        const t = checksForMeeting(repo, m).byKind.timing;
+        return t !== undefined && !underReviewCheckIds(repo, m).has(t.id);
+      });
+      // Every seeded body has at least one published timing result, so only the positive case is exercised here.
+      expect(showsTiming).toBe(true);
+      expect(text).toContain(PHYSICAL_POSTING_NOTE);
+      expect(html.split('data-caveat="physical-posting"').length - 1).toBe(1);
     });
   }
 });

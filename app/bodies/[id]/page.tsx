@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSeededRepo } from "@/data/seed";
+import { PHYSICAL_POSTING_NOTE } from "@/rules/evaluate";
 import { MeetingBadges } from "@/components/MeetingBadges";
 import { checksForMeeting, publicFlagsForMeeting, underReviewCheckIds } from "@/components/lookup";
 import { formatDateTime, MEETING_TYPE_WORDS, STATE_NAMES } from "@/components/format";
@@ -48,6 +49,11 @@ export default function BodyPage({ params }: { params: { id: string } }) {
   const all = repo.listMeetingsForBody(body.id).sort((a, b) => new Date(a.start).getTime() - new Date(b.start).getTime());
   const upcoming = all.filter((m) => new Date(m.start).getTime() >= now);
   const past = all.filter((m) => new Date(m.start).getTime() < now).reverse();
+  // Every shown timing result carries the physical-posting caveat (spec 6.1); under-review checks show no result.
+  const showsTimingResult = all.some((m) => {
+    const t = checksForMeeting(repo, m).byKind.timing;
+    return t !== undefined && !underReviewCheckIds(repo, m).has(t.id);
+  });
 
   return (
     <>
@@ -71,6 +77,12 @@ export default function BodyPage({ params }: { params: { id: string } }) {
           <h2 id="past-heading">Recent meetings</h2>
           <MeetingList repo={repo} body={body} meetings={past} />
         </section>
+      ) : null}
+
+      {showsTimingResult ? (
+        <p className="muted" data-caveat="physical-posting">
+          {PHYSICAL_POSTING_NOTE}
+        </p>
       ) : null}
 
       <section aria-labelledby="key-heading">

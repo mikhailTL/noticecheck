@@ -57,8 +57,9 @@ The calendar is computed in code (no table yet) and holds:
 - Patriots' Day and the MA no-Saturday-shift come straight from MA statute and change
   real MA deadlines (a Monday meeting after a Sunday holiday, or an April meeting).
 - Texas: whether HB 1522's "business day" includes the state holidays in Gov't Code
-  662.003 (for example Texas Independence Day, San Jacinto Day, Emancipation Day,
-  LBJ's birthday, the Friday after Thanksgiving, Dec 24 and 26) is not settled, and
+  662.003 (for example Texas Independence Day, San Jacinto Day, LBJ's birthday, the
+  Friday after Thanksgiving, Dec 24 and 26; Emancipation Day, June 19, is already a
+  certain exclusion as federal Juneteenth) is not settled, and
   some are "optional" holidays. Treating them as certain exclusions would be a guess.
   The reverse is also unconfirmed: whether Columbus Day and weekend-shifted observed
   dates stop a Texas business day. Texas already returns Can't tell when the two
