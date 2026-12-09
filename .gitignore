@@ -9,3 +9,6 @@ dist/
 .DS_Store
 coverage/
 .claude/worktrees/
+
+# Personal Claude Code preferences (spec 14.2)
+CLAUDE.local.md
