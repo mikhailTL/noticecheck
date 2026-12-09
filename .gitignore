@@ -12,3 +12,4 @@ coverage/
 
 # Personal Claude Code preferences (spec 14.2)
 CLAUDE.local.md
+*.tsbuildinfo
