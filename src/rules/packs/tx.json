@@ -1,0 +1,42 @@
+{
+  "state": "TX",
+  "law": "Texas Open Meetings Act, Tex. Gov't Code ch. 551",
+  "lastVerified": "2026-12-08",
+  "timing": [
+    {
+      "meetingType": "any",
+      "kind": "fixed",
+      "minNotice": { "value": 3, "unit": "business_days", "exclude": ["saturday", "sunday", "legal_holiday"] },
+      "websiteIsLegalPostingPlace": "yes",
+      "cite": "Tex. Gov't Code 551.043(a) (as amended by HB 1522, effective September 1, 2025)",
+      "citeUrl": "https://capitol.texas.gov/tlodocs/89R/billtext/html/HB01522F.htm",
+      "advisoryNote": "At least three business days before the meeting, up from the prior 72-hour rule, effective September 1, 2025. The statute does not define 'business day' or say whether the day the notice was posted counts toward it, so the engine computes both readings (posting day counts / does not count) and returns Can't tell when they disagree -- see spec section 6.2 and evaluate.ts."
+    },
+    {
+      "meetingType": "emergency",
+      "kind": "fixed",
+      "minNotice": { "value": 1, "unit": "hours" },
+      "websiteIsLegalPostingPlace": "yes",
+      "cite": "Tex. Gov't Code 551.045",
+      "citeUrl": "https://capitol.texas.gov/tlodocs/89R/billtext/html/HB01522F.htm"
+    }
+  ],
+  "agendaDetail": {
+    "rule": "sufficient_to_inform_the_public",
+    "description": "The subject of each item must be sufficient to inform the public; generic catch-all terms such as 'other business' are not enough.",
+    "cite": "Tex. Gov't Code 551.041; Texas AG Open Meetings Handbook 2026",
+    "citeUrl": "https://www.texasattorneygeneral.gov/openmeetings_hb.pdf"
+  },
+  "closedSession": {
+    "allowedPurposesCite": "Tex. Gov't Code 551.071 et seq.",
+    "purposeCount": 1,
+    "citeUrl": "https://www.texasattorneygeneral.gov/openmeetings_hb.pdf",
+    "requiresCitationOrAnnouncement": true,
+    "note": "Listed exceptions beginning at 551.071; the presiding officer must publicly name the specific section of the Act being relied on before closing the meeting (551.101)."
+  },
+  "remedy": {
+    "description": "Action taken in violation is voidable, and some closed-meeting violations carry criminal penalties.",
+    "cite": "Tex. Gov't Code 551.141-.144",
+    "citeUrl": "https://www.texasattorneygeneral.gov/openmeetings_hb.pdf"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "state": "MA",
+  "law": "Open Meeting Law, Mass. Gen. Laws c. 30A, ss. 18-25",
+  "lastVerified": "2026-12-08",
+  "timing": [
+    {
+      "meetingType": "regular",
+      "kind": "fixed",
+      "minNotice": {
+        "value": 48,
+        "unit": "hours",
+        "exclude": ["saturday", "sunday", "legal_holiday"]
+      },
+      "websiteIsLegalPostingPlace": "unconfirmed",
+      "cite": "Mass. Gen. Laws c. 30A, s. 20(b)",
+      "citeUrl": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIII/Chapter30A/Section20",
+      "advisoryNote": "At least 48 hours before the meeting, not counting Saturdays, Sundays and legal holidays, posted in a manner designated by the clerk. Whether the body's own website (as opposed to the official posting location) is itself the legal posting place is unconfirmed (940 CMR 29.03 current text was unreachable in this run, see gaps)."
+    },
+    {
+      "meetingType": "emergency",
+      "kind": "reasonable_no_number",
+      "websiteIsLegalPostingPlace": "unconfirmed",
+      "cite": "Mass. Gen. Laws c. 30A, s. 20(b)",
+      "citeUrl": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIII/Chapter30A/Section20",
+      "advisoryNote": "An emergency meeting may be held with as much notice as is reasonably possible under the circumstances; no fixed number of hours."
+    }
+  ],
+  "agendaDetail": {
+    "rule": "topics_reasonably_anticipated",
+    "description": "The notice must list, at a minimum, the date, time, place, and a list of topics the chair reasonably anticipates discussing at the meeting.",
+    "cite": "Mass. Gen. Laws c. 30A, s. 20(b)",
+    "citeUrl": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIII/Chapter30A/Section20"
+  },
+  "closedSession": {
+    "allowedPurposesCite": "Mass. Gen. Laws c. 30A, s. 21(a)",
+    "purposeCount": 10,
+    "citeUrl": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIII/Chapter30A/Section21",
+    "requiresCitationOrAnnouncement": true,
+    "note": "Ten listed purposes; the chair must state the purpose for the executive session, and (with some exceptions) the body must first vote in open session by roll call to go into executive session."
+  },
+  "remedy": {
+    "description": "A resident may complain to the body, then to the Attorney General's Division of Open Government; a court may void an action taken in violation; intentional violations carry fines up to $1,000.",
+    "cite": "Mass. Gen. Laws c. 30A, s. 23",
+    "citeUrl": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleIII/Chapter30A/Section23"
+  }
+}

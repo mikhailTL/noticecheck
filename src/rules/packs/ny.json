@@ -1,0 +1,43 @@
+{
+  "state": "NY",
+  "law": "Open Meetings Law, N.Y. Public Officers Law art. 7, ss. 100-111",
+  "lastVerified": "2026-12-08",
+  "timing": [
+    {
+      "meetingType": "any",
+      "kind": "fixed",
+      "minNotice": { "value": 72, "unit": "hours" },
+      "appliesOnlyIfScheduledAheadDays": 7,
+      "websiteIsLegalPostingPlace": "unconfirmed",
+      "cite": "N.Y. Public Officers Law 104(1)",
+      "citeUrl": "https://opengovernment.ny.gov/system/files/documents/2026/05/oml-text-052926_0.pdf",
+      "advisoryNote": "If a meeting is scheduled at least one week prior, notice must be given to the public and news media at least 72 hours before. The app cannot always know when a meeting was first scheduled, so this fixed rule is applied only when the meeting record shows it appeared on a published calendar more than a week ahead; otherwise the engine returns Can't tell."
+    },
+    {
+      "meetingType": "any",
+      "kind": "reasonable_no_number",
+      "websiteIsLegalPostingPlace": "unconfirmed",
+      "cite": "N.Y. Public Officers Law 104(2)",
+      "citeUrl": "https://opengovernment.ny.gov/system/files/documents/2026/05/oml-text-052926_0.pdf",
+      "advisoryNote": "If scheduled less than a week prior, notice must be given to the public and news media 'to the extent practicable' at a reasonable time prior to the meeting -- no fixed number."
+    }
+  ],
+  "agendaDetail": {
+    "rule": "no_statutory_agenda_rule",
+    "description": "No statutory requirement for an agenda's content, but records scheduled to be discussed must be made available to the public to the extent practicable at least 24 hours before the meeting.",
+    "cite": "N.Y. Public Officers Law 103(e)",
+    "citeUrl": "https://opengovernment.ny.gov/system/files/documents/2026/05/oml-text-052926_0.pdf"
+  },
+  "closedSession": {
+    "allowedPurposesCite": "N.Y. Public Officers Law 105(1)(a)-(h)",
+    "purposeCount": 8,
+    "citeUrl": "https://opengovernment.ny.gov/system/files/documents/2026/05/oml-text-052926_0.pdf",
+    "requiresCitationOrAnnouncement": true,
+    "note": "Eight listed purposes; entry requires a motion identifying the general area of the subject to be considered, approved by a majority vote of the total membership. Whether city councils and school boards are covered is through the general definition of 'public body' and was not confirmed against a court or AG opinion in this run (gaps)."
+  },
+  "remedy": {
+    "description": "A court may declare an action taken in violation void, but an unintentional failure to give notice as required, in itself, does not require nullification.",
+    "cite": "N.Y. Public Officers Law 107",
+    "citeUrl": "https://opengovernment.ny.gov/system/files/documents/2026/05/oml-text-052926_0.pdf"
+  }
+}

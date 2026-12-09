@@ -1,0 +1,41 @@
+{
+  "state": "FL",
+  "law": "Government in the Sunshine Law, Fla. Stat. ch. 286, and Fla. Stat. 1001.372 for school boards",
+  "lastVerified": "2026-12-08",
+  "timing": [
+    {
+      "meetingType": "any",
+      "kind": "reasonable_no_number",
+      "websiteIsLegalPostingPlace": "unconfirmed",
+      "cite": "Fla. Stat. 286.011(1)",
+      "citeUrl": "https://www.flsenate.gov/Laws/Statutes/2025/286.011",
+      "advisoryNote": "No statutory number of days. The Attorney General's Sunshine Manual reportedly suggests 7 days for regular meetings and 24 hours for special meetings, but that guidance was seen only in a secondary slide deck (myfloridalegal.com refused access) -- see docs gaps. The engine never treats this advisory number as a hard deadline."
+    },
+    {
+      "meetingType": "regular",
+      "kind": "fixed",
+      "minNotice": { "value": 2, "unit": "calendar_days", "postingDayCounts": true },
+      "websiteIsLegalPostingPlace": "yes",
+      "cite": "Fla. Stat. 1001.372(2)(c)",
+      "citeUrl": "https://www.flsenate.gov/Laws/Statutes/2025/1001.372",
+      "advisoryNote": "School board meetings held away from the superintendent's office need due public notice at least 2 days before, on the district website and in a newspaper or radio announcement. Whether this 2-day rule applies to meetings held at the superintendent's office is not addressed by this subsection; the engine applies it only when the meeting record says the location is not the superintendent's office."
+    }
+  ],
+  "agendaDetail": {
+    "rule": "no_statutory_rule",
+    "description": "No statutory rule on how specific an agenda item must be.",
+    "cite": "not applicable"
+  },
+  "closedSession": {
+    "allowedPurposesCite": "Fla. Stat. 286.011(8)",
+    "purposeCount": 1,
+    "citeUrl": "https://www.flsenate.gov/Laws/Statutes/2025/286.011",
+    "requiresCitationOrAnnouncement": true,
+    "note": "No general list of closed-session purposes; the only one in this chapter is the attorney-client 'shade' meeting on pending litigation, with its own conditions (recorded, attended by named people, transcribed)."
+  },
+  "remedy": {
+    "description": "Action taken outside a properly noticed meeting is not binding; a knowing violation is a noncriminal infraction with a fine up to $500; a court may also award attorney's fees to a party who successfully enforces the law.",
+    "cite": "Fla. Stat. 286.011(1)-(4)",
+    "citeUrl": "https://www.flsenate.gov/Laws/Statutes/2025/286.011"
+  }
+}
