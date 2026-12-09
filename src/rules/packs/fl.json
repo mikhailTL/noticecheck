@@ -14,11 +14,21 @@
     {
       "meetingType": "regular",
       "kind": "fixed",
-      "minNotice": { "value": 2, "unit": "calendar_days", "postingDayCounts": true },
+      "minNotice": {
+        "value": 2,
+        "unit": "calendar_days",
+        "postingDayCounts": true
+      },
       "websiteIsLegalPostingPlace": "yes",
       "cite": "Fla. Stat. 1001.372(2)(c)",
       "citeUrl": "https://www.flsenate.gov/Laws/Statutes/2025/1001.372",
-      "advisoryNote": "School board meetings held away from the superintendent's office need due public notice at least 2 days before, on the district website and in a newspaper or radio announcement. Whether this 2-day rule applies to meetings held at the superintendent's office is not addressed by this subsection; the engine applies it only when the meeting record says the location is not the superintendent's office."
+      "advisoryNote": "School board meetings held away from the superintendent's office need due public notice at least 2 days before, on the district website and in a newspaper or radio announcement. Whether this 2-day rule applies to meetings held at the superintendent's office is not addressed by this subsection; the engine applies it only when the meeting record says the location is not the superintendent's office.",
+      "appliesWhen": {
+        "bodyTypes": [
+          "school_board"
+        ],
+        "meetingHeldAwayFromSuperintendentOffice": true
+      }
     }
   ],
   "agendaDetail": {

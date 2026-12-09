@@ -4,12 +4,16 @@
   "lastVerified": "2026-12-08",
   "timing": [
     {
-      "meetingType": "regular",
+      "meetingType": "any",
       "kind": "fixed",
       "minNotice": {
         "value": 48,
         "unit": "hours",
-        "exclude": ["saturday", "sunday", "legal_holiday"]
+        "exclude": [
+          "saturday",
+          "sunday",
+          "legal_holiday"
+        ]
       },
       "websiteIsLegalPostingPlace": "unconfirmed",
       "cite": "Mass. Gen. Laws c. 30A, s. 20(b)",

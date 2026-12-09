@@ -4,7 +4,7 @@
  * These mirror the tables in NOTICECHECK_SPEC.md section 9.3. In this build
  * they are plain TypeScript types backing an in-memory/fixture repository
  * (src/data/repo.ts) rather than real Supabase tables -- see
- * docs/BUILD_STATUS.md for what still needs to be wired up to go live.
+ * docs/BUILD_STATUS.md (to be written) for what still needs to be wired up to go live.
  */
 
 export type USState = "FL" | "CA" | "TX" | "MA" | "NY";
@@ -53,6 +53,12 @@ export interface TimingRule {
   cite: string;
   citeUrl: string;
   advisoryNote?: string;
+  /** Extra conditions for this rule to apply. A rule whose conditions are
+   * not all known to be met is skipped (FL 1001.372(2)(c) school-board rule). */
+  appliesWhen?: {
+    bodyTypes?: BodyType[];
+    meetingHeldAwayFromSuperintendentOffice?: true;
+  };
 }
 
 export interface AgendaDetailRule {
@@ -119,6 +125,9 @@ export interface Meeting {
   /** True only when the meeting itself appeared on a published calendar at
    * least 7 days before the meeting date (needed for NY's 72-hour rule). */
   scheduledAtLeastAWeekAhead?: boolean;
+  /** FL school boards: true only when the record says the meeting is held
+   * away from the superintendent's office (Fla. Stat. 1001.372(2)(c)). */
+  heldAwayFromSuperintendentOffice?: boolean;
   sourceIds: Record<string, string>;
   items?: AgendaItem[];
 }

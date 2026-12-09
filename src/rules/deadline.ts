@@ -1,109 +1,118 @@
-import { toZonedTime, fromZonedTime } from "date-fns-tz";
-import type { MinNotice, TimingRule } from "@/types";
-import { isLegalHoliday, isWeekend } from "./holidays";
+import type { MinNotice, TimingRule, USState } from "@/types";
+import { isLegalHoliday } from "./holidays";
+import { addWallDays, startOfWallDay, toInstant, toWall } from "./wallclock";
 
 export interface DeadlineReading {
-  /** The instant (absolute UTC) by which the notice had to be posted. */
+  /** The instant (absolute) by which the notice had to be posted. */
   deadline: Date;
   /** Human label for which reading of an ambiguous rule this is. */
   readingLabel: string;
   assumptions: string[];
 }
 
-function addLocalDays(zoned: Date, days: number): Date {
-  const d = new Date(zoned.getTime());
-  d.setUTCDate(d.getUTCDate() + days);
-  return d;
-}
-
-function localMidnight(zoned: Date): Date {
-  return new Date(Date.UTC(zoned.getUTCFullYear(), zoned.getUTCMonth(), zoned.getUTCDate()));
-}
-
-function isExcluded(date: Date, exclude: MinNotice["exclude"]): boolean {
+function isExcluded(wallDay: Date, exclude: MinNotice["exclude"], state?: USState): boolean {
   if (!exclude || exclude.length === 0) return false;
-  if (exclude.includes("saturday") && date.getUTCDay() === 6) return true;
-  if (exclude.includes("sunday") && date.getUTCDay() === 0) return true;
-  if (exclude.includes("legal_holiday") && isLegalHoliday(date)) return true;
+  const dow = wallDay.getUTCDay();
+  if (exclude.includes("saturday") && dow === 6) return true;
+  if (exclude.includes("sunday") && dow === 0) return true;
+  if (exclude.includes("legal_holiday") && isLegalHoliday(wallDay, state)) return true;
   return false;
 }
 
-/** Walk backward from `fromLocalMidnight` (exclusive) counting business
- * days (days not excluded by `exclude`), stopping once `n` have been
- * counted. Returns the local-midnight date of the nth business day found. */
-function nthBusinessDayBefore(fromLocalMidnight: Date, n: number, exclude: MinNotice["exclude"]): Date {
-  let cursor = addLocalDays(fromLocalMidnight, -1);
+/** Local date of the n-th counted day strictly before `meetingDay`. */
+function nthCountedDayBefore(meetingDay: Date, n: number, exclude: MinNotice["exclude"], state?: USState): Date {
+  let cursor = addWallDays(meetingDay, -1);
   let counted = 0;
-  // Safety bound: no real rule needs more than a few hundred days of search.
   for (let guard = 0; guard < 400; guard++) {
-    if (!isExcluded(cursor, exclude)) {
+    if (!isExcluded(cursor, exclude, state)) {
       counted++;
       if (counted === n) return cursor;
     }
-    cursor = addLocalDays(cursor, -1);
+    cursor = addWallDays(cursor, -1);
   }
-  throw new Error("nthBusinessDayBefore: exceeded search guard -- check the exclude list");
+  throw new Error("nthCountedDayBefore: exceeded search guard -- check the exclude list");
 }
 
 /**
- * Computes the deadline(s) by which a notice had to be posted, given the
- * meeting's start instant, a timing rule, and the body's IANA time zone.
- *
- * Returns one reading for an unambiguous rule, or two readings (lenient and
- * strict) when the statute does not say whether the day of posting counts
- * toward the required number of days (spec section 6.2: Texas business
- * days). rules/evaluate.ts compares the posting window against every
- * reading and returns "Can't tell" when the readings disagree.
+ * Hours counted back on the local wall clock, skipping whole excluded days
+ * (Mass. Gen. Laws c. 30A s. 20(b): 48 hours "not including Saturdays,
+ * Sundays and legal holidays"). Spec 6.3 example: Monday 7:00 PM -> Thursday 7:00 PM.
  */
-export function computeDeadline(meetingStart: Date, rule: TimingRule, tz: string): DeadlineReading[] {
+function hoursBackSkipping(meetingWall: Date, hours: number, exclude: MinNotice["exclude"], state?: USState): Date {
+  let remaining = hours * 60 * 60 * 1000;
+  let cursor = meetingWall;
+  for (let guard = 0; remaining > 0; guard++) {
+    if (guard > 400) throw new Error("hoursBackSkipping: exceeded search guard");
+    const dayStart = startOfWallDay(new Date(cursor.getTime() - 1));
+    if (isExcluded(dayStart, exclude, state)) {
+      cursor = dayStart;
+      continue;
+    }
+    const available = cursor.getTime() - dayStart.getTime();
+    if (available >= remaining) {
+      cursor = new Date(cursor.getTime() - remaining);
+      remaining = 0;
+    } else {
+      remaining -= available;
+      cursor = dayStart;
+    }
+  }
+  return cursor;
+}
+
+/**
+ * Computes the deadline(s) by which a notice had to be posted.
+ *
+ * - hours, no exclusions: exact elapsed hours (DST-safe).
+ * - hours with exclusions: wall-clock hours, skipping excluded local days.
+ * - calendar/business days: counted on local dates. The deadline is the end
+ *   of the n-th counted day before the meeting if the posting day counts
+ *   ("lenient"), or the start of that day if it does not ("strict").
+ *   When the rule leaves postingDayCounts unset (Texas), both readings are
+ *   returned and evaluate.ts returns Can't tell if they disagree.
+ */
+export function computeDeadline(meetingStart: Date, rule: TimingRule, tz: string, state?: USState): DeadlineReading[] {
   if (rule.kind !== "fixed" || !rule.minNotice) {
     throw new Error("computeDeadline: rule has no fixed minNotice (kind is 'reasonable_no_number')");
   }
   const notice = rule.minNotice;
-  const zonedMeeting = toZonedTime(meetingStart, tz);
 
   if (notice.unit === "hours") {
-    const deadline = new Date(meetingStart.getTime() - notice.value * 60 * 60 * 1000);
+    if (!notice.exclude || notice.exclude.length === 0) {
+      return [
+        {
+          deadline: new Date(meetingStart.getTime() - notice.value * 60 * 60 * 1000),
+          readingLabel: `${notice.value} hour(s) before the meeting`,
+          assumptions: [],
+        },
+      ];
+    }
+    const wall = hoursBackSkipping(toWall(meetingStart, tz), notice.value, notice.exclude, state);
     return [
       {
-        deadline,
-        readingLabel: `${notice.value} hour(s) before the meeting`,
-        assumptions: [],
+        deadline: toInstant(wall, tz),
+        readingLabel: `${notice.value} hour(s) before the meeting, not counting ${notice.exclude.join(", ")}`,
+        assumptions: ["hours are counted on the local wall clock"],
       },
     ];
   }
 
-  const meetingLocalMidnight = localMidnight(zonedMeeting);
+  const meetingDay = startOfWallDay(toWall(meetingStart, tz));
   const exclude = notice.unit === "business_days" ? notice.exclude : undefined;
+  const nthDay = nthCountedDayBefore(meetingDay, notice.value, exclude, state);
 
-  const makeReading = (postingDayCounts: boolean): DeadlineReading => {
-    // n-th qualifying day strictly before the meeting date.
-    const nthDayBack = exclude
-      ? nthBusinessDayBefore(meetingLocalMidnight, notice.value, exclude)
-      : addLocalDays(meetingLocalMidnight, -notice.value);
-    // If the posting day itself counts toward the requirement, the
-    // deadline is the END of that day (i.e. the start of the next day).
-    // If it does not count, posting must be complete one qualifying day
-    // earlier still.
-    const deadlineLocalDay = postingDayCounts
-      ? addLocalDays(nthDayBack, 1)
-      : exclude
-        ? addLocalDays(nthBusinessDayBefore(addLocalDays(nthDayBack, 0), 1, exclude), 1)
-        : addLocalDays(nthDayBack, 0);
-    return {
-      deadline: fromZonedTime(deadlineLocalDay, tz),
-      readingLabel: postingDayCounts
-        ? "if the day the notice is posted counts toward the required days"
-        : "if the day the notice is posted does not count toward the required days",
-      assumptions: postingDayCounts
-        ? ["posting day counts toward the required notice period"]
-        : ["posting day does not count toward the required notice period"],
-    };
-  };
+  const makeReading = (postingDayCounts: boolean): DeadlineReading => ({
+    deadline: toInstant(postingDayCounts ? addWallDays(nthDay, 1) : nthDay, tz),
+    readingLabel: postingDayCounts
+      ? "if the day the notice is posted counts toward the required days"
+      : "if the day the notice is posted does not count toward the required days",
+    assumptions: [
+      postingDayCounts
+        ? "posting day counts toward the required notice period"
+        : "posting day does not count toward the required notice period",
+    ],
+  });
 
-  if (notice.postingDayCounts !== undefined) {
-    return [makeReading(notice.postingDayCounts)];
-  }
-  // Ambiguous: the statute does not say. Return both readings.
+  if (notice.postingDayCounts !== undefined) return [makeReading(notice.postingDayCounts)];
   return [makeReading(true), makeReading(false)];
 }
