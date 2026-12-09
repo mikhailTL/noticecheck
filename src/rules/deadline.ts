@@ -1,5 +1,5 @@
 import type { MinNotice, TimingRule, USState } from "@/types";
-import { isLegalHoliday } from "./holidays";
+import { hasUncertainHolidays, isLegalHoliday, isUncertainHoliday } from "./holidays";
 import { addWallDays, startOfWallDay, toInstant, toWall } from "./wallclock";
 
 export interface DeadlineReading {
@@ -10,21 +10,23 @@ export interface DeadlineReading {
   assumptions: string[];
 }
 
-function isExcluded(wallDay: Date, exclude: MinNotice["exclude"], state?: USState): boolean {
+/** `withUncertain`: also treat uncertain state/county holidays as excluded (see holidays.ts). */
+function isExcluded(wallDay: Date, exclude: MinNotice["exclude"], state?: USState, withUncertain = false): boolean {
   if (!exclude || exclude.length === 0) return false;
   const dow = wallDay.getUTCDay();
   if (exclude.includes("saturday") && dow === 6) return true;
   if (exclude.includes("sunday") && dow === 0) return true;
   if (exclude.includes("legal_holiday") && isLegalHoliday(wallDay, state)) return true;
+  if (withUncertain && exclude.includes("legal_holiday") && isUncertainHoliday(wallDay, state)) return true;
   return false;
 }
 
 /** Local date of the n-th counted day strictly before `meetingDay`. */
-function nthCountedDayBefore(meetingDay: Date, n: number, exclude: MinNotice["exclude"], state?: USState): Date {
+function nthCountedDayBefore(meetingDay: Date, n: number, exclude: MinNotice["exclude"], state?: USState, withUncertain = false): Date {
   let cursor = addWallDays(meetingDay, -1);
   let counted = 0;
   for (let guard = 0; guard < 400; guard++) {
-    if (!isExcluded(cursor, exclude, state)) {
+    if (!isExcluded(cursor, exclude, state, withUncertain)) {
       counted++;
       if (counted === n) return cursor;
     }
@@ -38,13 +40,13 @@ function nthCountedDayBefore(meetingDay: Date, n: number, exclude: MinNotice["ex
  * (Mass. Gen. Laws c. 30A s. 20(b): 48 hours "not including Saturdays,
  * Sundays and legal holidays"). Spec 6.3 example: Monday 7:00 PM -> Thursday 7:00 PM.
  */
-function hoursBackSkipping(meetingWall: Date, hours: number, exclude: MinNotice["exclude"], state?: USState): Date {
+function hoursBackSkipping(meetingWall: Date, hours: number, exclude: MinNotice["exclude"], state?: USState, withUncertain = false): Date {
   let remaining = hours * 60 * 60 * 1000;
   let cursor = meetingWall;
   for (let guard = 0; remaining > 0; guard++) {
     if (guard > 400) throw new Error("hoursBackSkipping: exceeded search guard");
     const dayStart = startOfWallDay(new Date(cursor.getTime() - 1));
-    if (isExcluded(dayStart, exclude, state)) {
+    if (isExcluded(dayStart, exclude, state, withUncertain)) {
       cursor = dayStart;
       continue;
     }
@@ -72,6 +74,26 @@ function hoursBackSkipping(meetingWall: Date, hours: number, exclude: MinNotice[
  *   returned and evaluate.ts returns Can't tell if they disagree.
  */
 export function computeDeadline(meetingStart: Date, rule: TimingRule, tz: string, state?: USState): DeadlineReading[] {
+  const base = computeReadings(meetingStart, rule, tz, state, false);
+  const ex = rule.minNotice?.exclude;
+  if (!ex?.includes("legal_holiday") || !hasUncertainHolidays(state)) return base;
+  // Uncertain state/county holidays (TX 662.003, MA Suffolk County): count again
+  // with them excluded. Only when that changes a deadline are the extra readings
+  // added, so evaluate.ts returns Can't tell where the answer depends on them.
+  const alt = computeReadings(meetingStart, rule, tz, state, true);
+  const changed = alt.some((r, i) => r.deadline.getTime() !== base[i]?.deadline.getTime());
+  if (!changed) return base;
+  return [
+    ...base,
+    ...alt.map((r) => ({
+      ...r,
+      readingLabel: `${r.readingLabel}, also not counting unconfirmed ${state} state/county holidays`,
+      assumptions: [...r.assumptions, `unconfirmed ${state} state/county holidays are not counted`],
+    })),
+  ];
+}
+
+function computeReadings(meetingStart: Date, rule: TimingRule, tz: string, state: USState | undefined, withUncertain: boolean): DeadlineReading[] {
   if (rule.kind !== "fixed" || !rule.minNotice) {
     throw new Error("computeDeadline: rule has no fixed minNotice (kind is 'reasonable_no_number')");
   }
@@ -87,7 +109,7 @@ export function computeDeadline(meetingStart: Date, rule: TimingRule, tz: string
         },
       ];
     }
-    const wall = hoursBackSkipping(toWall(meetingStart, tz), notice.value, notice.exclude, state);
+    const wall = hoursBackSkipping(toWall(meetingStart, tz), notice.value, notice.exclude, state, withUncertain);
     return [
       {
         deadline: toInstant(wall, tz),
@@ -99,7 +121,7 @@ export function computeDeadline(meetingStart: Date, rule: TimingRule, tz: string
 
   const meetingDay = startOfWallDay(toWall(meetingStart, tz));
   const exclude = notice.unit === "business_days" ? notice.exclude : undefined;
-  const nthDay = nthCountedDayBefore(meetingDay, notice.value, exclude, state);
+  const nthDay = nthCountedDayBefore(meetingDay, notice.value, exclude, state, withUncertain);
 
   const makeReading = (postingDayCounts: boolean): DeadlineReading => ({
     deadline: toInstant(postingDayCounts ? addWallDays(nthDay, 1) : nthDay, tz),

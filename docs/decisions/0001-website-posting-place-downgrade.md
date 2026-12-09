@@ -37,7 +37,18 @@ Current values:
 The code follows HANDOFF. Because MA is `"unconfirmed"`, the 6.3 example is reported as
 `result: "note"` with `details.downgradedFrom: "possible_issue"`. The engine still
 computes the raw result, so nothing is lost, but the public word differs from the spec
-example. The same applies to every NY 72-hour case.
+example.
+
+The downgrade reaches only fixed rules whose value is not "yes": MA 48 hours, NY 72
+hours and CA emergency 1 hour. FL's reasonable-notice rule never reaches it, because
+`reasonable_no_number` rules return `note` before any deadline is computed.
+
+A downgraded result also contradicts spec 5.2's definition of Note ("worth knowing,
+but no rule with a number applies"). In these cases a rule with a number does apply;
+the Note really means "the website copy was late, and the legal posting place is not
+confirmed". Whichever option is chosen, either spec 5.2 needs a wording change or
+these cases need a different word (for example Can't tell with a posting-place
+reason).
 
 ## Options
 

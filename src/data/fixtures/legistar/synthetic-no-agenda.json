@@ -1,0 +1,28 @@
+[
+  {
+    "EventId": 3001,
+    "EventBodyName": "Parks Commission",
+    "EventDate": "2026-04-20T00:00:00",
+    "EventTime": "5:30 PM",
+    "EventAgendaFile": null,
+    "EventAgendaStatusName": "Not Viewable by the Public",
+    "EventAgendaLastPublishedUTC": null,
+    "EventLastModifiedUtc": "2026-04-01T12:00:00.000",
+    "EventLocation": null,
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=3001",
+    "EventComment": null
+  },
+  {
+    "EventId": 3002,
+    "EventBodyName": "Library Board",
+    "EventDate": "2026-04-21T00:00:00",
+    "EventTime": "TBD",
+    "EventAgendaFile": null,
+    "EventAgendaStatusName": null,
+    "EventAgendaLastPublishedUTC": null,
+    "EventLastModifiedUtc": "2026-04-02T12:00:00.000",
+    "EventLocation": "Main Library",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=3002",
+    "EventComment": null
+  }
+]

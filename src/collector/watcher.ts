@@ -25,6 +25,15 @@
  *   Absence after firstSeen is not itself an event, and does not touch the
  *   source's lastSeenAbsent (which only moves while firstSeen is null).
  * - A meeting that is simply not in a poll's `records` is left untouched.
+ * - Absence is recorded ONLY when the platform lists no agenda
+ *   (record.agendaUrl === null) and there is no snapshot. If agendaUrl is set
+ *   but snapshot is null (download failed: 5xx after retries, robots refusal,
+ *   timeout) the poll is UNKNOWN: lastSeenAbsent, lastPolledAt and versions
+ *   are all left unchanged, because recording a false absence would shrink
+ *   the posting window and could turn cant_tell into a false possible_issue.
+ *   A "fetch_failed" diagnostic is returned in `fetchFailures` for logging.
+ *   (It is kept out of `events` so that consumers that turn every event into
+ *   a Notice, e.g. src/pipeline/runPoll.ts, are not broken.)
  * - New-version lastSeenAbsent = `lastPolledAt` (the previous poll of this
  *   meeting). In the normal hourly case that is exactly the last poll at
  *   which the old version was still seen.
@@ -45,7 +54,8 @@ export interface WatchSource {
   lastSeenAbsent: string | null;
   /** Poll at which the first agenda version was seen. */
   firstSeen: string | null;
-  /** Latest poll that included this meeting (with or without an agenda).
+  /** Latest poll that observed this meeting's agenda state (agenda seen, or
+   * confirmed absent). Polls whose agenda download failed do not count.
    * Addition to the briefed shape: needed to set a new version's lastSeenAbsent. */
   lastPolledAt: string | null;
   versions: WatchVersion[];
@@ -76,7 +86,18 @@ export type WatchEvent =
 
 export interface PollEntry {
   record: MeetingRecord;
+  /** Fetched agenda; null if none is published OR the download failed. */
   snapshot: Snapshot | null;
+  /** Why the agenda could not be fetched, when record.agendaUrl is set but snapshot is null. */
+  fetchError?: string;
+}
+
+/** Diagnostic: the platform lists an agenda but it could not be fetched; the poll is unknown for this meeting. */
+export interface FetchFailedEvent {
+  type: "fetch_failed";
+  sourceId: string;
+  pollAt: string;
+  error: string;
 }
 
 const emptySource = (): WatchSource => ({ lastSeenAbsent: null, firstSeen: null, lastPolledAt: null, versions: [] });
@@ -85,17 +106,24 @@ export function observePoll(
   state: WatchState,
   pollAt: string,
   records: PollEntry[],
-): { state: WatchState; events: WatchEvent[] } {
+): { state: WatchState; events: WatchEvent[]; fetchFailures: FetchFailedEvent[] } {
   const next: WatchState = { ...state };
   const events: WatchEvent[] = [];
+  const fetchFailures: FetchFailedEvent[] = [];
 
-  for (const { record, snapshot } of records) {
+  for (const { record, snapshot, fetchError } of records) {
     const id = record.sourceId;
+    if (snapshot === null && record.agendaUrl !== null) {
+      // Unknown poll: an agenda is listed but we could not read it. Change nothing.
+      fetchFailures.push({ type: "fetch_failed", sourceId: id, pollAt, error: fetchError ?? "agenda listed but no snapshot" });
+      continue;
+    }
     const prev = next[id] ?? emptySource();
     // Copy-on-write: never touch prev or its versions array.
     const src: WatchSource = { ...prev, versions: prev.versions.slice() };
 
     if (snapshot === null) {
+      // Confirmed absence: the platform lists no agenda.
       if (src.firstSeen === null) src.lastSeenAbsent = pollAt;
     } else {
       const latest = src.versions[src.versions.length - 1];
@@ -127,7 +155,7 @@ export function observePoll(
     next[id] = src;
   }
 
-  return { state: next, events };
+  return { state: next, events, fetchFailures };
 }
 
 /**
@@ -136,7 +164,8 @@ export function observePoll(
  * types it as string; rules/evaluate.ts reads "" back as unknown.
  */
 export function toNotice(meetingId: string, sourceId: string, v: WatchVersion, rawText: string): Notice {
-  void sourceId; // kept in the signature for callers/logging; Notice has no source field.
+  // sourceId is unused (Notice has no source field) but kept: src/pipeline/runPoll.ts calls toNotice with it.
+  void sourceId;
   return {
     id: `${meetingId}:v${v.version}`,
     meetingId,

@@ -89,6 +89,60 @@ function setFor(year: number, state?: USState): Set<string> {
   return set;
 }
 
+/**
+ * Days that MAY be legal holidays for notice counting but are not confirmed
+ * (rules overseer findings P1/P4). The engine counts once without them and
+ * once with them; if the answers differ, evaluate.ts returns Can't tell.
+ *  - TX: state holidays in Tex. Gov't Code 662.003(b) (Confederate Heroes Day
+ *    Jan 19, Texas Independence Day Mar 2, San Jacinto Day Apr 21, Lyndon
+ *    Baines Johnson Day Aug 27, the Friday after Thanksgiving, Dec 24, Dec 26).
+ *    Whether they stop a "business day" under 551.043 is unconfirmed.
+ *  - MA: Suffolk County holidays, Evacuation Day (Mar 17) and Bunker Hill Day
+ *    (Jun 17). Whether they are "legal holidays" for c. 30A s. 20(b) is
+ *    unconfirmed, and the body's county is not modeled, so they apply as
+ *    uncertain days statewide.
+ * No weekend shifting is applied to these (also unconfirmed).
+ */
+export function uncertainHolidays(year: number, state?: USState): NamedHoliday[] {
+  if (state === "TX") {
+    const thanksgiving = nthWeekdayOfMonth(year, 10, 4, 4);
+    return [
+      { date: dateUTC(year, 0, 19), name: "Confederate Heroes Day (TX)" },
+      { date: dateUTC(year, 2, 2), name: "Texas Independence Day" },
+      { date: dateUTC(year, 3, 21), name: "San Jacinto Day" },
+      { date: dateUTC(year, 7, 27), name: "Lyndon Baines Johnson Day" },
+      { date: dateUTC(year, 10, thanksgiving.getUTCDate() + 1), name: "Day after Thanksgiving (TX)" },
+      { date: dateUTC(year, 11, 24), name: "December 24 (TX)" },
+      { date: dateUTC(year, 11, 26), name: "December 26 (TX)" },
+    ];
+  }
+  if (state === "MA") {
+    return [
+      { date: dateUTC(year, 2, 17), name: "Evacuation Day (Suffolk County)" },
+      { date: dateUTC(year, 5, 17), name: "Bunker Hill Day (Suffolk County)" },
+    ];
+  }
+  return [];
+}
+
+export function hasUncertainHolidays(state?: USState): boolean {
+  return state === "TX" || state === "MA";
+}
+
+const uncertainCache = new Map<string, Set<string>>();
+
+/** Whether the wall date is an uncertain holiday (see uncertainHolidays). */
+export function isUncertainHoliday(wallDate: Date, state?: USState): boolean {
+  const year = wallDate.getUTCFullYear();
+  const key = `${state ?? "US"}:${year}`;
+  let set = uncertainCache.get(key);
+  if (!set) {
+    set = new Set(uncertainHolidays(year, state).map((h) => iso(h.date)));
+    uncertainCache.set(key, set);
+  }
+  return set.has(iso(wallDate));
+}
+
 /** Whether the wall date (UTC midnight = local date) is a legal holiday in `state`. */
 export function isLegalHoliday(wallDate: Date, state?: USState): boolean {
   return setFor(wallDate.getUTCFullYear(), state).has(iso(wallDate));

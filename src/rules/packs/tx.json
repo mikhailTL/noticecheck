@@ -6,7 +6,15 @@
     {
       "meetingType": "any",
       "kind": "fixed",
-      "minNotice": { "value": 3, "unit": "business_days", "exclude": ["saturday", "sunday", "legal_holiday"] },
+      "minNotice": {
+        "value": 3,
+        "unit": "business_days",
+        "exclude": [
+          "saturday",
+          "sunday",
+          "legal_holiday"
+        ]
+      },
       "websiteIsLegalPostingPlace": "yes",
       "cite": "Tex. Gov't Code 551.043(a) (as amended by HB 1522, effective September 1, 2025)",
       "citeUrl": "https://capitol.texas.gov/tlodocs/89R/billtext/html/HB01522F.htm",
@@ -15,7 +23,10 @@
     {
       "meetingType": "emergency",
       "kind": "fixed",
-      "minNotice": { "value": 1, "unit": "hours" },
+      "minNotice": {
+        "value": 1,
+        "unit": "hours"
+      },
       "websiteIsLegalPostingPlace": "yes",
       "cite": "Tex. Gov't Code 551.045",
       "citeUrl": "https://capitol.texas.gov/tlodocs/89R/billtext/html/HB01522F.htm"
@@ -35,7 +46,7 @@
     "note": "Listed exceptions beginning at 551.071; the presiding officer must publicly name the specific section of the Act being relied on before closing the meeting (551.101)."
   },
   "remedy": {
-    "description": "Action taken in violation is voidable, and some closed-meeting violations carry criminal penalties.",
+    "description": "An action taken without following the Act is voidable, and some closed-meeting offenses carry criminal penalties.",
     "cite": "Tex. Gov't Code 551.141-.144",
     "citeUrl": "https://www.texasattorneygeneral.gov/openmeetings_hb.pdf"
   }

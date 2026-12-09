@@ -32,8 +32,14 @@ The calendar is computed in code (no table yet) and holds:
      Saturday.
    - Year boundary: New Year's Day on a Saturday is observed on Dec 31 of the year
      before (federal rule), so each year's lookup also loads the next year's list.
-4. **Texas state holidays are not modeled.** Texas uses the federal list with the
-   federal observance rule.
+4. **Uncertain holidays are modeled as alternative readings, not as certain
+   exclusions.** The orchestrator is adding these now:
+   - TX: the state holidays in Gov't Code 662.003.
+   - MA: the Suffolk County holidays, Evacuation Day (March 17) and Bunker Hill Day
+     (June 17), which are legal holidays only in Suffolk County.
+   The engine computes the deadline both with and without these days excluded. If the
+   readings agree, that answer stands; if they disagree, the result is Can't tell.
+   The certain list (items 1-3) is always excluded.
 
 ## Rationale
 
@@ -43,23 +49,30 @@ The calendar is computed in code (no table yet) and holds:
 - Texas: whether HB 1522's "business day" includes the state holidays in Gov't Code
   662.003 (for example Texas Independence Day, San Jacinto Day, Emancipation Day,
   LBJ's birthday, the Friday after Thanksgiving, Dec 24 and 26) is not settled, and
-  some are "optional" holidays. Guessing could create a false Possible issue. Texas
-  already returns Can't tell when the two posting-day readings disagree.
+  some are "optional" holidays. Treating them as certain exclusions would be a guess.
+  Texas already returns Can't tell when the two posting-day readings disagree; the
+  holiday question is handled the same way.
+- MA: Evacuation Day and Bunker Hill Day apply only to Suffolk County bodies, and the
+  engine does not yet know a body's county reliably, so they are also alternative
+  readings.
 - Computing in code keeps the engine pure and testable with no database.
 
 ## Known risk
 
-A Texas meeting whose three-business-day window crosses a Texas-only state holiday
-gets a deadline one day too late if that holiday should count as a non-business day.
-That can produce Meets the rule where the strict answer is closer. It cannot produce
-a Possible issue that should not exist in that direction, but tests should cover the
-dates so the gap is visible.
+Before the alternative readings land, a TX or MA meeting whose notice period crosses
+one of these holidays gets a deadline one day too late if the holiday should be
+excluded. A later deadline is more lenient, so the gap can turn a correct Can't tell
+into Meets the rule, or a correct Possible issue into Can't tell. It never creates a
+false Possible issue. With the alternative readings in place, those cases return
+Can't tell instead. Tests should cover each holiday so this behavior stays visible.
 
 ## What would change it
 
 - A Texas AG opinion, handbook passage or court ruling on what "business day" means
-  in 551.043: add the confirmed Texas holidays (and their observance rule) to
-  `holidays.ts`, with tests per holiday.
+  in 551.043: move the confirmed Texas holidays (and their observance rule) from
+  alternative readings to certain exclusions in `holidays.ts`, with tests per holiday.
+- Reliable county data for MA bodies: exclude Evacuation Day and Bunker Hill Day as
+  certain for Suffolk County bodies and drop them for all others.
 - A new pilot state with a holiday exclusion: add that state's statutory list.
 - Moving to the `holidays` table in spec 9.3 (state, date, name) once Supabase is in;
   the code list then becomes the seed and the test oracle.

@@ -1,0 +1,15 @@
+[
+  {
+    "EventId": 2003,
+    "EventBodyName": "Zoning Board of Appeals",
+    "EventDate": "2026-11-09T00:00:00",
+    "EventTime": "9:00 AM",
+    "EventAgendaFile": "https://examplechi.legistar.com/View.ashx?M=A&ID=2003",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-11-05T15:00:00.000",
+    "EventLastModifiedUtc": "2026-11-05T15:00:00.000",
+    "EventLocation": "Village Hall, Room B",
+    "EventInSiteURL": null,
+    "EventComment": null
+  }
+]

@@ -6,7 +6,10 @@
     {
       "meetingType": "regular",
       "kind": "fixed",
-      "minNotice": { "value": 72, "unit": "hours" },
+      "minNotice": {
+        "value": 72,
+        "unit": "hours"
+      },
       "websiteIsLegalPostingPlace": "yes",
       "cite": "Cal. Gov't Code 54954.2(a)(1)",
       "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.2",
@@ -15,18 +18,24 @@
     {
       "meetingType": "special",
       "kind": "fixed",
-      "minNotice": { "value": 24, "unit": "hours" },
+      "minNotice": {
+        "value": 24,
+        "unit": "hours"
+      },
       "websiteIsLegalPostingPlace": "yes",
       "cite": "Cal. Gov't Code 54956",
-      "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.2"
+      "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54956"
     },
     {
       "meetingType": "emergency",
       "kind": "fixed",
-      "minNotice": { "value": 1, "unit": "hours" },
+      "minNotice": {
+        "value": 1,
+        "unit": "hours"
+      },
       "websiteIsLegalPostingPlace": "unconfirmed",
       "cite": "Cal. Gov't Code 54956.5",
-      "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.2"
+      "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54956.5"
     }
   ],
   "agendaDetail": {
@@ -39,13 +48,13 @@
   "closedSession": {
     "allowedPurposesCite": "Cal. Gov't Code 54954.5",
     "purposeCount": 1,
-    "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.2",
+    "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.5",
     "requiresCitationOrAnnouncement": true,
     "note": "54954.5 lists authorized closed-session agenda descriptions by category (personnel, litigation, labor negotiations, real property, and others); 54957.7 requires the items to be announced in open session before the body closes the meeting. Whether school boards fall within 54952's definition of a covered legislative body was not re-opened in this run (gaps)."
   },
   "remedy": {
-    "description": "An action taken in violation can be challenged and declared void after a timely written cure-and-correct demand to the agency.",
+    "description": "An action taken without following the Act can be challenged and declared void after a timely written cure-and-correct demand to the agency.",
     "cite": "Cal. Gov't Code 54960.1",
-    "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54954.2"
+    "citeUrl": "https://california.public.law/codes/ca_gov't_code_section_54960.1"
   }
 }

@@ -1,0 +1,47 @@
+[
+  {
+    "EventId": 1001,
+    "EventGuid": "00000000-0000-0000-0000-000000001001",
+    "EventBodyId": 10,
+    "EventBodyName": "City Council",
+    "EventDate": "2026-01-12T00:00:00",
+    "EventTime": "7:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=1001",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-01-08T21:15:00.000",
+    "EventLastModifiedUtc": "2026-01-08T21:16:30.000",
+    "EventLocation": "Council Chambers, 1 Example Plaza",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=1001",
+    "EventComment": null
+  },
+  {
+    "EventId": 1002,
+    "EventGuid": "00000000-0000-0000-0000-000000001002",
+    "EventBodyId": 11,
+    "EventBodyName": "Planning Board",
+    "EventDate": "2026-03-09T00:00:00",
+    "EventTime": "10:30 AM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=1002",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-03-05T14:00:00.000",
+    "EventLastModifiedUtc": "2026-03-05T14:02:00.000",
+    "EventLocation": "Room 200",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=1002",
+    "EventComment": ""
+  },
+  {
+    "EventId": 1003,
+    "EventGuid": "00000000-0000-0000-0000-000000001003",
+    "EventBodyId": 10,
+    "EventBodyName": "City Council",
+    "EventDate": "2026-03-16T00:00:00",
+    "EventTime": "7:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=1003",
+    "EventAgendaStatusName": "Draft",
+    "EventAgendaLastPublishedUTC": "2026-03-12T20:00:00.000",
+    "EventLastModifiedUtc": "2026-03-13T09:45:00.000",
+    "EventLocation": "Council Chambers, 1 Example Plaza",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=1003",
+    "EventComment": null
+  }
+]

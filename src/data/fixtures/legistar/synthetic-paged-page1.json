@@ -1,0 +1,28 @@
+[
+  {
+    "EventId": 2001,
+    "EventBodyName": "Board of Trustees",
+    "EventDate": "2026-10-26T00:00:00",
+    "EventTime": "6:30 PM",
+    "EventAgendaFile": "https://examplechi.legistar.com/View.ashx?M=A&ID=2001",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-10-22T18:00:00.000",
+    "EventLastModifiedUtc": "2026-10-22T18:01:00.000",
+    "EventLocation": "Village Hall",
+    "EventInSiteURL": "https://examplechi.legistar.com/MeetingDetail.aspx?LEGID=2001",
+    "EventComment": null
+  },
+  {
+    "EventId": 2002,
+    "EventBodyName": "Board of Trustees",
+    "EventDate": "2026-11-02T00:00:00",
+    "EventTime": "6:30 PM",
+    "EventAgendaFile": "https://examplechi.legistar.com/View.ashx?M=A&ID=2002",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-10-29T18:00:00.000",
+    "EventLastModifiedUtc": "2026-10-29T18:05:00.000",
+    "EventLocation": "Village Hall",
+    "EventInSiteURL": "https://examplechi.legistar.com/MeetingDetail.aspx?LEGID=2002",
+    "EventComment": null
+  }
+]

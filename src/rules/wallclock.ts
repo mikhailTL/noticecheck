@@ -9,7 +9,6 @@
  * hold the zone's wall time, so reading getUTC*() off it is wrong on any
  * machine not set to UTC. These helpers avoid that trap entirely.
  */
-import { fromZonedTime } from "date-fns-tz";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -43,9 +42,26 @@ export function toWall(instant: Date, tz: string): Date {
   );
 }
 
-/** Wall date in `tz` -> instant. Nonexistent DST-gap times resolve forward per date-fns-tz. */
+/** Zone offset (wall - instant, ms) in `tz` at the given instant, via Intl only. */
+function offsetAt(instantMs: number, tz: string): number {
+  return toWall(new Date(instantMs), tz).getTime() - instantMs;
+}
+
+/**
+ * Wall date in `tz` -> instant, using only Intl (no machine-time-zone input).
+ * The zone's offsets in the surrounding +/- 1 day give the candidate instants.
+ * - Ambiguous fall-back times (the hour that happens twice) resolve to the
+ *   FIRST occurrence (daylight time), like Temporal's "compatible".
+ * - Nonexistent spring-forward times resolve to the earlier candidate, which
+ *   reads one hour back on the wall (02:30 -> 01:30 standard time).
+ * Both are the earliest candidate, so the rule is simply "earliest".
+ */
 export function toInstant(wall: Date, tz: string): Date {
-  return fromZonedTime(wall.toISOString().slice(0, 23), tz);
+  const w = wall.getTime();
+  const offsets = new Set([offsetAt(w - DAY_MS, tz), offsetAt(w, tz), offsetAt(w + DAY_MS, tz)]);
+  const candidates = [...offsets].map((o) => w - o).sort((a, b) => a - b);
+  const exact = candidates.filter((t) => toWall(new Date(t), tz).getTime() === w);
+  return new Date((exact.length > 0 ? exact : candidates)[0]!);
 }
 
 export function startOfWallDay(wall: Date): Date {

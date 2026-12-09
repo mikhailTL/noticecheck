@@ -2,14 +2,14 @@ import { describe, it, expect } from "vitest";
 import { observePoll, toNotice, type WatchState, type PollEntry } from "@/collector/watcher";
 import type { MeetingRecord, Snapshot } from "@/collector/types";
 
-const rec = (sourceId: string): MeetingRecord => ({
+const rec = (sourceId: string, agendaUrl: string | null = null): MeetingRecord => ({
   sourceId,
   platform: "legistar",
   bodyName: "City Council",
   title: "Regular Meeting",
   start: "2026-03-16T23:00:00.000Z",
   meetingType: "regular",
-  agendaUrl: null,
+  agendaUrl,
   agendaStatus: null,
   platformLastPublishedUtc: null,
   platformLastModifiedUtc: null,
@@ -28,17 +28,27 @@ const snap = (sha: string, fetchedAt: string, url = `https://example.test/agenda
 
 const H = (h: number) => `2026-03-13T${String(h).padStart(2, "0")}:00:00.000Z`;
 
-/** Replay polls; each poll is a list of [sourceId, sha | null]. */
+const FAIL = "FAIL" as const;
+
+/** Replay polls; each poll is a list of [sourceId, sha | null | FAIL].
+ * null: platform lists no agenda. FAIL: agenda listed (agendaUrl set) but the download failed. */
 function replay(polls: Array<[string, Array<[string, string | null]>]>, start: WatchState = {}) {
   let state = start;
   const all: ReturnType<typeof observePoll>["events"] = [];
+  const failures: ReturnType<typeof observePoll>["fetchFailures"] = [];
   for (const [at, entries] of polls) {
-    const records: PollEntry[] = entries.map(([id, sha]) => ({ record: rec(id), snapshot: sha ? snap(sha, at) : null }));
+    const records: PollEntry[] = entries.map(([id, sha]): PollEntry => {
+      if (sha === FAIL) return { record: rec(id, "https://example.test/agenda/listed.pdf"), snapshot: null, fetchError: "HTTP 503 after 5 attempts" };
+      if (sha === null) return { record: rec(id), snapshot: null };
+      const s = snap(sha, at);
+      return { record: rec(id, s.url), snapshot: s };
+    });
     const r = observePoll(state, at, records);
     state = r.state;
     all.push(...r.events);
+    failures.push(...r.fetchFailures);
   }
-  return { state, events: all };
+  return { state, events: all, failures };
 }
 
 const A = "a".repeat(64);
@@ -207,3 +217,41 @@ function deepFreeze<T>(o: T): T {
   }
   return o;
 }
+
+describe("failed downloads are unknown polls, not absences (W13-1)", () => {
+  it("(a) absent T10, listed-but-failed T11, seen T12 -> lastSeenAbsent = T10", () => {
+    const { state, events, failures } = replay([
+      [H(10), [["m1", null]]],
+      [H(11), [["m1", FAIL]]],
+      [H(12), [["m1", "a"]]],
+    ]);
+    expect(events).toHaveLength(1);
+    expect(ev(events, 0)).toMatchObject({ type: "notice_first_seen", firstSeen: H(12), lastSeenAbsent: H(10) });
+    expect(src(state, "m1").lastSeenAbsent).toBe(H(10));
+    expect(failures).toEqual([{ type: "fetch_failed", sourceId: "m1", pollAt: H(11), error: "HTTP 503 after 5 attempts" }]);
+  });
+
+  it("(b) v1 seen T10, failed download T11, new hash T12 -> v2 lastSeenAbsent = T10", () => {
+    const { state, events } = replay([
+      [H(10), [["m1", "a"]]],
+      [H(11), [["m1", FAIL]]],
+      [H(12), [["m1", "b"]]],
+    ]);
+    expect(ev(events, 1)).toMatchObject({ type: "notice_changed", version: 2, firstSeen: H(12), lastSeenAbsent: H(10) });
+    expect(src(state, "m1").lastPolledAt).toBe(H(12));
+  });
+
+  it("a failed download changes no state at all and creates no version", () => {
+    const before = replay([[H(10), [["m1", null]]]]).state;
+    const r = observePoll(before, H(11), [{ record: rec("m1", "https://example.test/x.pdf"), snapshot: null }]);
+    expect(r.state).toEqual(before);
+    expect(r.events).toEqual([]);
+    expect(ev(r.fetchFailures, 0).error).toBe("agenda listed but no snapshot");
+  });
+
+  it("a failed download for a never-seen meeting does not create a source entry", () => {
+    const { state, failures } = replay([[H(10), [["m1", FAIL]]]]);
+    expect(state.m1).toBeUndefined();
+    expect(failures).toHaveLength(1);
+  });
+});

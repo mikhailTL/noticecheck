@@ -1,0 +1,15 @@
+[
+  {
+    "EventId": 4101,
+    "EventBodyName": "Select Board",
+    "EventDate": "2026-03-16T00:00:00",
+    "EventTime": "7:00 PM",
+    "EventAgendaFile": null,
+    "EventAgendaStatusName": "Draft",
+    "EventAgendaLastPublishedUTC": null,
+    "EventLastModifiedUtc": "2026-03-10T15:00:00.00",
+    "EventLocation": "Town Hall, Room 2",
+    "EventInSiteURL": "https://testma.legistar.com/MeetingDetail.aspx?ID=4101",
+    "EventComment": null
+  }
+]

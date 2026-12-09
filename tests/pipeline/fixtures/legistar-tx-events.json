@@ -1,0 +1,15 @@
+[
+  {
+    "EventId": 7202,
+    "EventBodyName": "City Council",
+    "EventDate": "2026-03-16T00:00:00",
+    "EventTime": "6:00 PM",
+    "EventAgendaFile": null,
+    "EventAgendaStatusName": "Draft",
+    "EventAgendaLastPublishedUTC": null,
+    "EventLastModifiedUtc": "2026-03-02T15:00:00.00",
+    "EventLocation": "Council Chambers",
+    "EventInSiteURL": "https://testtx.legistar.com/MeetingDetail.aspx?ID=7202",
+    "EventComment": null
+  }
+]

@@ -1,0 +1,80 @@
+[
+  {
+    "EventId": 4001,
+    "EventBodyName": "City Council",
+    "EventDate": "2026-05-04T00:00:00",
+    "EventTime": "6:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4001",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-03T16:00:00.000",
+    "EventLastModifiedUtc": "2026-05-03T16:00:00.000",
+    "EventLocation": "Council Chambers",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4001",
+    "EventComment": "Special Meeting"
+  },
+  {
+    "EventId": 4002,
+    "EventBodyName": "City Council - Emergency Session",
+    "EventDate": "2026-05-05T00:00:00",
+    "EventTime": "8:00 AM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4002",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-05T11:00:00.000",
+    "EventLastModifiedUtc": "2026-05-05T11:00:00.000",
+    "EventLocation": "Council Chambers",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4002",
+    "EventComment": null
+  },
+  {
+    "EventId": 4003,
+    "EventBodyName": "Special Events Committee",
+    "EventDate": "2026-05-06T00:00:00",
+    "EventTime": "4:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4003",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-01T10:00:00.000",
+    "EventLastModifiedUtc": "2026-05-01T10:00:00Z",
+    "EventLocation": "Room 101",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4003",
+    "EventComment": null
+  },
+  {
+    "EventId": 4004,
+    "EventBodyName": "Emergency Management Advisory Board",
+    "EventDate": "2026-05-07T00:00:00",
+    "EventTime": "3:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4004",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-01T10:00:00.000",
+    "EventLastModifiedUtc": "2026-05-01T10:00:00Z",
+    "EventLocation": "Room 101",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4004",
+    "EventComment": null
+  },
+  {
+    "EventId": 4005,
+    "EventBodyName": "Board of Education",
+    "EventDate": "2026-05-08T00:00:00",
+    "EventTime": "5:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4005",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-01T10:00:00.000",
+    "EventLastModifiedUtc": "2026-05-01T10:00:00Z",
+    "EventLocation": "Room 101",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4005",
+    "EventComment": "Special Called Meeting"
+  },
+  {
+    "EventId": 4006,
+    "EventBodyName": "Special Events Committee",
+    "EventDate": "2026-05-11T00:00:00",
+    "EventTime": "4:00 PM",
+    "EventAgendaFile": "https://exampleny.legistar.com/View.ashx?M=A&ID=4006",
+    "EventAgendaStatusName": "Final",
+    "EventAgendaLastPublishedUTC": "2026-05-01T10:00:00.000",
+    "EventLastModifiedUtc": "2026-05-01T10:00:00Z",
+    "EventLocation": "Room 101",
+    "EventInSiteURL": "https://exampleny.legistar.com/MeetingDetail.aspx?LEGID=4006",
+    "EventComment": "Emergency meeting re: festival permits"
+  }
+]

@@ -6,10 +6,17 @@
  *
  * - Fla. Stat. 286.011(1): "reasonable notice", no number. Result is always
  *   "note"; the AG's suggested 7 days must never produce a possible_issue.
- * - Fla. Stat. 1001.372(2)(c): school board, regular meeting held away from
- *   the superintendent's office -> 2 calendar days, posting day counts,
- *   website is the legal posting place. Deadline = local midnight that ends
- *   the 2nd calendar day before the meeting date (meeting Wed -> Tue 00:00).
+ * - Fla. Stat. 1001.372(2)(c): school board meeting (any type) held away from
+ *   the superintendent's office -> 2 calendar days, website is the legal
+ *   posting place. The statute does not say whether the posting day counts,
+ *   so there are two readings:
+ *     lenient = end of the 2nd calendar day before the meeting date
+ *               (local midnight starting the 1st day before),
+ *     strict  = start of that 2nd day (local midnight; 24 wall-clock hours
+ *               earlier, which is 23 or 25 real hours across a DST change).
+ *   Example: Wed meeting -> lenient Tue 00:00, strict Mon 00:00.
+ *   Each reading: firstSeen <= deadline -> meets; lastSeenAbsent >= deadline
+ *   -> possible_issue; else cant_tell. Readings disagree -> cant_tell.
  *
  * Time zone America/New_York: EST = -05:00, EDT = -04:00.
  * 2026 DST: starts Sun 2026-03-08 02:00 EST, ends Sun 2026-11-01 02:00 EDT.
@@ -44,69 +51,91 @@ const m = (start: string, extra: Partial<Meeting> = {}): Meeting => ({
 });
 const iso = (s: string) => new Date(s).toISOString();
 
-/** School board, regular, held away from the superintendent's office. */
-const sb = (start: string, firstSeen: string, absent: string) =>
-  checkTiming(n(firstSeen, absent), m(start, { heldAwayFromSuperintendentOffice: true }), FL, TZ, {
+/** School board meeting held away from the superintendent's office. */
+const sb = (start: string, firstSeen: string, absent: string, meetingType: MeetingType = "regular") =>
+  checkTiming(n(firstSeen, absent), m(start, { meetingType, heldAwayFromSuperintendentOffice: true }), FL, TZ, {
     bodyType: "school_board",
   });
 
+type V = "meets_the_rule" | "possible_issue" | "cant_tell";
+const MEETS: V = "meets_the_rule";
+const ISSUE: V = "possible_issue";
+const CT: V = "cant_tell";
+
 describe("FL school board 2-calendar-day rule (Fla. Stat. 1001.372(2)(c))", () => {
-  // [label, meetingStart, firstSeen, lastSeenAbsent, expected result, expected deadline]
-  const cases: [string, string, string, string, "meets_the_rule" | "possible_issue" | "cant_tell", string][] = [
-    // Ordinary winter week. Meeting Wed 2026-01-14 -> 2nd day before = Mon 12th -> deadline Tue 13th 00:00 EST.
-    ["Wed meeting, posted Mon morning", "2026-01-14T18:00:00-05:00", "2026-01-12T10:00:00-05:00", "2026-01-12T09:00:00-05:00", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    ["firstSeen exactly at deadline = meets", "2026-01-14T18:00:00-05:00", "2026-01-13T00:00:00-05:00", "2026-01-12T23:00:00-05:00", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    ["firstSeen one second before deadline", "2026-01-14T18:00:00-05:00", "2026-01-12T23:59:59-05:00", "2026-01-12T23:00:00-05:00", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    ["firstSeen one second after deadline, absent before -> deadline in window", "2026-01-14T18:00:00-05:00", "2026-01-13T00:00:01-05:00", "2026-01-12T23:00:00-05:00", "cant_tell", "2026-01-13T00:00:00-05:00"],
-    ["lastSeenAbsent exactly at deadline = possible issue", "2026-01-14T18:00:00-05:00", "2026-01-13T01:00:00-05:00", "2026-01-13T00:00:00-05:00", "possible_issue", "2026-01-13T00:00:00-05:00"],
-    ["posted Tue (day before), absent Tue morning", "2026-01-14T18:00:00-05:00", "2026-01-13T09:00:00-05:00", "2026-01-13T08:00:00-05:00", "possible_issue", "2026-01-13T00:00:00-05:00"],
-    ["posted morning of meeting", "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", "possible_issue", "2026-01-13T00:00:00-05:00"],
-    ["wide window spanning deadline", "2026-01-14T18:00:00-05:00", "2026-01-13T12:00:00-05:00", "2026-01-11T12:00:00-05:00", "cant_tell", "2026-01-13T00:00:00-05:00"],
-    ["missing lastSeenAbsent, late firstSeen -> cant tell", "2026-01-14T18:00:00-05:00", "2026-01-13T09:00:00-05:00", "", "cant_tell", "2026-01-13T00:00:00-05:00"],
-    ["missing lastSeenAbsent, early firstSeen -> meets", "2026-01-14T18:00:00-05:00", "2026-01-10T09:00:00-05:00", "", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    ["posted a week early", "2026-01-14T18:00:00-05:00", "2026-01-07T09:00:00-05:00", "2026-01-07T08:00:00-05:00", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    // Meeting time within the day does not move the deadline.
-    ["meeting at 00:30, posted Mon 23:59", "2026-01-14T00:30:00-05:00", "2026-01-12T23:59:00-05:00", "2026-01-12T23:00:00-05:00", "meets_the_rule", "2026-01-13T00:00:00-05:00"],
-    ["meeting at 23:59, posted Tue 00:30", "2026-01-14T23:59:00-05:00", "2026-01-13T00:30:00-05:00", "2026-01-13T00:10:00-05:00", "possible_issue", "2026-01-13T00:00:00-05:00"],
+  // Deadlines used below (lenient / strict):
+  const W_L = "2026-01-13T00:00:00-05:00", W_S = "2026-01-12T00:00:00-05:00"; // Wed 1/14 meeting
+  // [label, meetingType, meetingStart, firstSeen, lastSeenAbsent, overall, lenient deadline, lenient verdict, strict deadline, strict verdict]
+  type Row = [string, MeetingType, string, string, string, V, string, V, string, V];
+  const cases: Row[] = [
+    // Ordinary winter week: Wed 2026-01-14 meeting.
+    ["Wed meeting, posted Mon 10:00 -> readings disagree", "regular", "2026-01-14T18:00:00-05:00", "2026-01-12T10:00:00-05:00", "2026-01-12T09:00:00-05:00", CT, W_L, MEETS, W_S, ISSUE],
+    ["Wed meeting, posted Sun -> meets both", "regular", "2026-01-14T18:00:00-05:00", "2026-01-11T10:00:00-05:00", "2026-01-11T09:00:00-05:00", MEETS, W_L, MEETS, W_S, MEETS],
+    ["Wed meeting, posted Tue 01:00, absent Tue 00:00 -> possible issue", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T01:00:00-05:00", "2026-01-13T00:00:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
+    ["firstSeen exactly at strict deadline = meets both", "regular", "2026-01-14T18:00:00-05:00", "2026-01-12T00:00:00-05:00", "2026-01-11T23:00:00-05:00", MEETS, W_L, MEETS, W_S, MEETS],
+    ["firstSeen exactly at lenient deadline -> disagree", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T00:00:00-05:00", "2026-01-12T23:00:00-05:00", CT, W_L, MEETS, W_S, ISSUE],
+    ["firstSeen one second after strict deadline", "regular", "2026-01-14T18:00:00-05:00", "2026-01-12T00:00:01-05:00", "2026-01-11T23:00:00-05:00", CT, W_L, MEETS, W_S, CT],
+    ["absent exactly at strict deadline, posted 1 min later", "regular", "2026-01-14T18:00:00-05:00", "2026-01-12T00:01:00-05:00", "2026-01-12T00:00:00-05:00", CT, W_L, MEETS, W_S, ISSUE],
+    ["firstSeen one second after lenient deadline", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T00:00:01-05:00", "2026-01-12T23:00:00-05:00", CT, W_L, CT, W_S, ISSUE],
+    ["posted Tue 09:00", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T09:00:00-05:00", "2026-01-13T08:00:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
+    ["posted morning of meeting", "regular", "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
+    ["wide window spanning both deadlines", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T12:00:00-05:00", "2026-01-11T12:00:00-05:00", CT, W_L, CT, W_S, CT],
+    ["missing lastSeenAbsent, late firstSeen -> cant tell", "regular", "2026-01-14T18:00:00-05:00", "2026-01-13T09:00:00-05:00", "", CT, W_L, CT, W_S, CT],
+    ["missing lastSeenAbsent, early firstSeen -> meets", "regular", "2026-01-14T18:00:00-05:00", "2026-01-10T09:00:00-05:00", "", MEETS, W_L, MEETS, W_S, MEETS],
+    ["posted a week early", "regular", "2026-01-14T18:00:00-05:00", "2026-01-07T09:00:00-05:00", "2026-01-07T08:00:00-05:00", MEETS, W_L, MEETS, W_S, MEETS],
+    // Rule now applies to every meeting type when held away.
+    ["special meeting held away, posted day of", "special", "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
+    ["special meeting held away, posted Sun", "special", "2026-01-14T18:00:00-05:00", "2026-01-11T09:00:00-05:00", "2026-01-11T08:00:00-05:00", MEETS, W_L, MEETS, W_S, MEETS],
+    ["emergency meeting held away, posted 1h before", "emergency", "2026-01-14T18:00:00-05:00", "2026-01-14T17:00:00-05:00", "2026-01-14T16:00:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
+    ["emergency meeting held away, posted Mon 10:00", "emergency", "2026-01-14T18:00:00-05:00", "2026-01-12T10:00:00-05:00", "2026-01-12T09:00:00-05:00", CT, W_L, MEETS, W_S, ISSUE],
+    // Meeting time within the day does not move the deadlines.
+    ["meeting at 00:30, posted Sun 23:59", "regular", "2026-01-14T00:30:00-05:00", "2026-01-11T23:59:00-05:00", "2026-01-11T23:00:00-05:00", MEETS, W_L, MEETS, W_S, MEETS],
+    ["meeting at 23:59, posted Tue 00:30", "regular", "2026-01-14T23:59:00-05:00", "2026-01-13T00:30:00-05:00", "2026-01-13T00:10:00-05:00", ISSUE, W_L, ISSUE, W_S, ISSUE],
     // Calendar days: weekends and holidays count.
-    ["Mon meeting, posted Sat (weekends count)", "2026-02-09T18:00:00-05:00", "2026-02-07T10:00:00-05:00", "2026-02-07T09:00:00-05:00", "meets_the_rule", "2026-02-08T00:00:00-05:00"],
-    ["Mon meeting, posted Sun -> late", "2026-02-09T18:00:00-05:00", "2026-02-08T10:00:00-05:00", "2026-02-08T09:00:00-05:00", "possible_issue", "2026-02-08T00:00:00-05:00"],
-    ["Fri after Thanksgiving, posted Wed (holiday not skipped)", "2026-11-27T10:00:00-05:00", "2026-11-25T16:00:00-05:00", "2026-11-25T15:00:00-05:00", "meets_the_rule", "2026-11-26T00:00:00-05:00"],
-    ["Fri after Thanksgiving, posted Thanksgiving Day", "2026-11-27T10:00:00-05:00", "2026-11-26T08:00:00-05:00", "2026-11-26T07:00:00-05:00", "possible_issue", "2026-11-26T00:00:00-05:00"],
+    ["Mon meeting, posted Fri (weekend counts)", "regular", "2026-02-09T18:00:00-05:00", "2026-02-06T22:00:00-05:00", "2026-02-06T21:00:00-05:00", MEETS, "2026-02-08T00:00:00-05:00", MEETS, "2026-02-07T00:00:00-05:00", MEETS],
+    ["Mon meeting, posted Sat 10:00 -> disagree", "regular", "2026-02-09T18:00:00-05:00", "2026-02-07T10:00:00-05:00", "2026-02-07T09:00:00-05:00", CT, "2026-02-08T00:00:00-05:00", MEETS, "2026-02-07T00:00:00-05:00", ISSUE],
+    ["Mon meeting, posted Sun -> late", "regular", "2026-02-09T18:00:00-05:00", "2026-02-08T10:00:00-05:00", "2026-02-08T09:00:00-05:00", ISSUE, "2026-02-08T00:00:00-05:00", ISSUE, "2026-02-07T00:00:00-05:00", ISSUE],
+    ["Fri after Thanksgiving, posted Tue (holiday not skipped)", "regular", "2026-11-27T10:00:00-05:00", "2026-11-24T16:00:00-05:00", "2026-11-24T15:00:00-05:00", MEETS, "2026-11-26T00:00:00-05:00", MEETS, "2026-11-25T00:00:00-05:00", MEETS],
+    ["Fri after Thanksgiving, posted Thanksgiving Day", "regular", "2026-11-27T10:00:00-05:00", "2026-11-26T08:00:00-05:00", "2026-11-26T07:00:00-05:00", ISSUE, "2026-11-26T00:00:00-05:00", ISSUE, "2026-11-25T00:00:00-05:00", ISSUE],
     // Month / year boundaries.
-    ["Sun Mar 1 meeting -> deadline Feb 28 00:00", "2026-03-01T10:00:00-05:00", "2026-02-27T23:00:00-05:00", "2026-02-27T22:00:00-05:00", "meets_the_rule", "2026-02-28T00:00:00-05:00"],
-    ["Sun Mar 1 meeting, absent at deadline", "2026-03-01T10:00:00-05:00", "2026-02-28T06:00:00-05:00", "2026-02-28T00:00:00-05:00", "possible_issue", "2026-02-28T00:00:00-05:00"],
-    ["Jan 1 meeting -> deadline Dec 31 00:00 prior year", "2026-01-01T19:00:00-05:00", "2025-12-30T12:00:00-05:00", "2025-12-30T11:00:00-05:00", "meets_the_rule", "2025-12-31T00:00:00-05:00"],
-    ["Jan 1 meeting, deadline inside window", "2026-01-01T19:00:00-05:00", "2025-12-31T12:00:00-05:00", "2025-12-30T12:00:00-05:00", "cant_tell", "2025-12-31T00:00:00-05:00"],
-    // Spring-forward weekend (2026-03-08). Mon 3/9 meeting -> deadline Sun 3/8 00:00, still EST (05:00Z).
-    ["DST spring: Mon 3/9, firstSeen exactly 05:00Z", "2026-03-09T18:00:00-04:00", "2026-03-08T05:00:00Z", "2026-03-08T04:00:00Z", "meets_the_rule", "2026-03-08T00:00:00-05:00"],
-    ["DST spring: Mon 3/9, absent 04:30Z firstSeen 05:30Z -> cant tell", "2026-03-09T18:00:00-04:00", "2026-03-08T05:30:00Z", "2026-03-08T04:30:00Z", "cant_tell", "2026-03-08T00:00:00-05:00"],
-    ["DST spring: Mon 3/9, absent exactly 05:00Z", "2026-03-09T18:00:00-04:00", "2026-03-08T07:00:00Z", "2026-03-08T05:00:00Z", "possible_issue", "2026-03-08T00:00:00-05:00"],
-    // Tue 3/10 meeting -> deadline Mon 3/9 00:00 EDT (04:00Z).
-    ["DST spring: Tue 3/10, firstSeen exactly 04:00Z", "2026-03-10T18:00:00-04:00", "2026-03-09T04:00:00Z", "2026-03-09T03:00:00Z", "meets_the_rule", "2026-03-09T00:00:00-04:00"],
-    ["DST spring: Tue 3/10, absent 03:30Z firstSeen 04:30Z -> cant tell", "2026-03-10T18:00:00-04:00", "2026-03-09T04:30:00Z", "2026-03-09T03:30:00Z", "cant_tell", "2026-03-09T00:00:00-04:00"],
-    ["DST spring: Tue 3/10, absent 04:30Z (Mon 00:30 EDT)", "2026-03-10T18:00:00-04:00", "2026-03-09T05:00:00Z", "2026-03-09T04:30:00Z", "possible_issue", "2026-03-09T00:00:00-04:00"],
-    // Fall-back weekend (2026-11-01). Mon 11/2 meeting -> deadline Sun 11/1 00:00, still EDT (04:00Z).
-    ["DST fall: Mon 11/2, firstSeen exactly 04:00Z", "2026-11-02T18:00:00-05:00", "2026-11-01T04:00:00Z", "2026-11-01T03:00:00Z", "meets_the_rule", "2026-11-01T00:00:00-04:00"],
-    ["DST fall: Mon 11/2, absent 04:30Z (Sun 00:30 EDT)", "2026-11-02T18:00:00-05:00", "2026-11-01T06:00:00Z", "2026-11-01T04:30:00Z", "possible_issue", "2026-11-01T00:00:00-04:00"],
-    ["DST fall: Mon 11/2, absent 03:59Z firstSeen 04:00:01Z -> cant tell", "2026-11-02T18:00:00-05:00", "2026-11-01T04:00:01Z", "2026-11-01T03:59:00Z", "cant_tell", "2026-11-01T00:00:00-04:00"],
-    // Tue 11/3 meeting -> deadline Mon 11/2 00:00 EST (05:00Z).
-    ["DST fall: Tue 11/3, absent 04:30Z firstSeen 05:30Z -> cant tell", "2026-11-03T18:00:00-05:00", "2026-11-02T05:30:00Z", "2026-11-02T04:30:00Z", "cant_tell", "2026-11-02T00:00:00-05:00"],
-    ["DST fall: Tue 11/3, firstSeen exactly 05:00Z", "2026-11-03T18:00:00-05:00", "2026-11-02T05:00:00Z", "2026-11-02T04:00:00Z", "meets_the_rule", "2026-11-02T00:00:00-05:00"],
-    // Sun 11/1 meeting -> deadline Sat 10/31 00:00 EDT (04:00Z).
-    ["DST fall: Sun 11/1 meeting, posted Fri 10/30", "2026-11-01T18:00:00-05:00", "2026-10-30T20:00:00-04:00", "2026-10-30T19:00:00-04:00", "meets_the_rule", "2026-10-31T00:00:00-04:00"],
-    ["DST fall: Sun 11/1 meeting, posted Sat 10/31", "2026-11-01T18:00:00-05:00", "2026-10-31T09:00:00-04:00", "2026-10-31T08:00:00-04:00", "possible_issue", "2026-10-31T00:00:00-04:00"],
+    ["Sun Mar 1 meeting, posted Feb 27 23:00 -> disagree", "regular", "2026-03-01T10:00:00-05:00", "2026-02-27T23:00:00-05:00", "2026-02-27T22:00:00-05:00", CT, "2026-02-28T00:00:00-05:00", MEETS, "2026-02-27T00:00:00-05:00", ISSUE],
+    ["Sun Mar 1 meeting, absent at lenient deadline", "regular", "2026-03-01T10:00:00-05:00", "2026-02-28T06:00:00-05:00", "2026-02-28T00:00:00-05:00", ISSUE, "2026-02-28T00:00:00-05:00", ISSUE, "2026-02-27T00:00:00-05:00", ISSUE],
+    ["Jan 1 meeting, posted Dec 29 -> meets", "regular", "2026-01-01T19:00:00-05:00", "2025-12-29T12:00:00-05:00", "2025-12-29T11:00:00-05:00", MEETS, "2025-12-31T00:00:00-05:00", MEETS, "2025-12-30T00:00:00-05:00", MEETS],
+    ["Jan 1 meeting, window Dec 30 12:00 - Dec 31 12:00", "regular", "2026-01-01T19:00:00-05:00", "2025-12-31T12:00:00-05:00", "2025-12-30T12:00:00-05:00", CT, "2025-12-31T00:00:00-05:00", CT, "2025-12-30T00:00:00-05:00", ISSUE],
+    // Spring-forward weekend (2026-03-08).
+    // Mon 3/9 meeting: lenient Sun 3/8 00:00 EST (05:00Z), strict Sat 3/7 00:00 EST (3/7 05:00Z).
+    ["DST spring Mon 3/9: firstSeen exactly at strict (3/7 05:00Z)", "regular", "2026-03-09T18:00:00-04:00", "2026-03-07T05:00:00Z", "2026-03-07T04:00:00Z", MEETS, "2026-03-08T00:00:00-05:00", MEETS, "2026-03-07T00:00:00-05:00", MEETS],
+    ["DST spring Mon 3/9: absent 3/8 04:30Z, firstSeen 05:30Z", "regular", "2026-03-09T18:00:00-04:00", "2026-03-08T05:30:00Z", "2026-03-08T04:30:00Z", CT, "2026-03-08T00:00:00-05:00", CT, "2026-03-07T00:00:00-05:00", ISSUE],
+    ["DST spring Mon 3/9: absent exactly at lenient 05:00Z", "regular", "2026-03-09T18:00:00-04:00", "2026-03-08T07:00:00Z", "2026-03-08T05:00:00Z", ISSUE, "2026-03-08T00:00:00-05:00", ISSUE, "2026-03-07T00:00:00-05:00", ISSUE],
+    // Tue 3/10 meeting: lenient Mon 3/9 00:00 EDT (04:00Z), strict Sun 3/8 00:00 EST (05:00Z) -- only 23 real hours apart.
+    ["DST spring Tue 3/10: firstSeen exactly at strict (3/8 05:00Z)", "regular", "2026-03-10T18:00:00-04:00", "2026-03-08T05:00:00Z", "2026-03-08T04:00:00Z", MEETS, "2026-03-09T00:00:00-04:00", MEETS, "2026-03-08T00:00:00-05:00", MEETS],
+    ["DST spring Tue 3/10: firstSeen 3/8 04:30Z (Sat 23:30 EST) meets strict", "regular", "2026-03-10T18:00:00-04:00", "2026-03-08T04:30:00Z", "2026-03-08T04:00:00Z", MEETS, "2026-03-09T00:00:00-04:00", MEETS, "2026-03-08T00:00:00-05:00", MEETS],
+    ["DST spring Tue 3/10: absent 3/9 03:30Z, firstSeen 04:30Z", "regular", "2026-03-10T18:00:00-04:00", "2026-03-09T04:30:00Z", "2026-03-09T03:30:00Z", CT, "2026-03-09T00:00:00-04:00", CT, "2026-03-08T00:00:00-05:00", ISSUE],
+    ["DST spring Tue 3/10: absent 3/9 04:30Z (Mon 00:30 EDT)", "regular", "2026-03-10T18:00:00-04:00", "2026-03-09T05:00:00Z", "2026-03-09T04:30:00Z", ISSUE, "2026-03-09T00:00:00-04:00", ISSUE, "2026-03-08T00:00:00-05:00", ISSUE],
+    // Fall-back weekend (2026-11-01).
+    // Mon 11/2 meeting: lenient Sun 11/1 00:00 EDT (04:00Z), strict Sat 10/31 00:00 EDT (10/31 04:00Z).
+    ["DST fall Mon 11/2: firstSeen exactly at strict (10/31 04:00Z)", "regular", "2026-11-02T18:00:00-05:00", "2026-10-31T04:00:00Z", "2026-10-31T03:00:00Z", MEETS, "2026-11-01T00:00:00-04:00", MEETS, "2026-10-31T00:00:00-04:00", MEETS],
+    ["DST fall Mon 11/2: firstSeen exactly at lenient -> disagree", "regular", "2026-11-02T18:00:00-05:00", "2026-11-01T04:00:00Z", "2026-11-01T03:00:00Z", CT, "2026-11-01T00:00:00-04:00", MEETS, "2026-10-31T00:00:00-04:00", ISSUE],
+    ["DST fall Mon 11/2: absent 11/1 04:30Z", "regular", "2026-11-02T18:00:00-05:00", "2026-11-01T06:00:00Z", "2026-11-01T04:30:00Z", ISSUE, "2026-11-01T00:00:00-04:00", ISSUE, "2026-10-31T00:00:00-04:00", ISSUE],
+    ["DST fall Mon 11/2: absent 03:59Z, firstSeen 04:00:01Z", "regular", "2026-11-02T18:00:00-05:00", "2026-11-01T04:00:01Z", "2026-11-01T03:59:00Z", CT, "2026-11-01T00:00:00-04:00", CT, "2026-10-31T00:00:00-04:00", ISSUE],
+    // Tue 11/3 meeting: lenient Mon 11/2 00:00 EST (05:00Z), strict Sun 11/1 00:00 EDT (04:00Z) -- 25 real hours apart.
+    ["DST fall Tue 11/3: absent 11/2 04:30Z, firstSeen 05:30Z", "regular", "2026-11-03T18:00:00-05:00", "2026-11-02T05:30:00Z", "2026-11-02T04:30:00Z", CT, "2026-11-02T00:00:00-05:00", CT, "2026-11-01T00:00:00-04:00", ISSUE],
+    ["DST fall Tue 11/3: firstSeen exactly at strict (11/1 04:00Z)", "regular", "2026-11-03T18:00:00-05:00", "2026-11-01T04:00:00Z", "2026-11-01T03:00:00Z", MEETS, "2026-11-02T00:00:00-05:00", MEETS, "2026-11-01T00:00:00-04:00", MEETS],
+    ["DST fall Tue 11/3: absent 11/1 04:10Z, firstSeen 04:30Z (after strict)", "regular", "2026-11-03T18:00:00-05:00", "2026-11-01T04:30:00Z", "2026-11-01T04:10:00Z", CT, "2026-11-02T00:00:00-05:00", MEETS, "2026-11-01T00:00:00-04:00", ISSUE],
+    // Sun 11/1 meeting: lenient Sat 10/31 00:00 EDT, strict Fri 10/30 00:00 EDT.
+    ["DST fall Sun 11/1 meeting, posted Thu 10/29", "regular", "2026-11-01T18:00:00-05:00", "2026-10-29T20:00:00-04:00", "2026-10-29T19:00:00-04:00", MEETS, "2026-10-31T00:00:00-04:00", MEETS, "2026-10-30T00:00:00-04:00", MEETS],
+    ["DST fall Sun 11/1 meeting, posted Sat 10/31", "regular", "2026-11-01T18:00:00-05:00", "2026-10-31T09:00:00-04:00", "2026-10-31T08:00:00-04:00", ISSUE, "2026-10-31T00:00:00-04:00", ISSUE, "2026-10-30T00:00:00-04:00", ISSUE],
   ];
 
-  it.each(cases)("%s", (_label, start, firstSeen, absent, expected, deadline) => {
-    const r = sb(start, firstSeen, absent);
+  it.each(cases)("%s", (_label, meetingType, start, firstSeen, absent, expected, lenient, lenientV, strict, strictV) => {
+    const r = sb(start, firstSeen, absent, meetingType);
     const d = r.details as any;
     expect(r.result).toBe(expected);
     expect(r.ruleCite).toBe(SCHOOL_CITE);
     expect(d.ruleKind).toBe("fixed");
-    expect(d.readings).toHaveLength(1);
-    expect(d.readings[0].deadline).toBe(iso(deadline));
-    expect(d.readings[0].verdict).toBe(expected);
+    expect(d.readings).toHaveLength(2);
+    const byDeadline = Object.fromEntries(d.readings.map((x: any) => [x.deadline, x.verdict]));
+    expect(byDeadline).toEqual({ [iso(lenient)]: lenientV, [iso(strict)]: strictV });
     // Website is the legal posting place: possible_issue is never downgraded.
     expect(d.downgradedFrom).toBeUndefined();
     expect(d.physicalPostingNote).toBe(PHYSICAL_POSTING_NOTE);
@@ -130,8 +159,8 @@ describe("FL reasonable-notice rule (Fla. Stat. 286.011(1)) -> always note", () 
     // School board fallbacks: these inputs would be late under the 2-day rule, but it must not apply.
     ["school board, flag false, posted 9h before", "school_board", "regular", false, "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", 9, 10],
     ["school board, flag missing, posted 9h before", "school_board", "regular", undefined, "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", 9, 10],
-    ["school board, special meeting held away", "school_board", "special", true, "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", 9, 10],
-    ["school board, emergency meeting held away", "school_board", "emergency", true, "2026-01-14T18:00:00-05:00", "2026-01-14T17:00:00-05:00", "2026-01-14T16:00:00-05:00", 1, 2],
+    ["school board, special meeting at superintendent office (flag false)", "school_board", "special", false, "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", 9, 10],
+    ["school board, emergency meeting, flag missing", "school_board", "emergency", undefined, "2026-01-14T18:00:00-05:00", "2026-01-14T17:00:00-05:00", "2026-01-14T16:00:00-05:00", 1, 2],
     ["school board, flag false, posted early", "school_board", "regular", false, "2026-01-14T18:00:00-05:00", "2026-01-07T18:00:00-05:00", "2026-01-07T17:00:00-05:00", 168, 169],
     // Non-school bodies: flag is irrelevant.
     ["city council, held-away flag true still not school board", "city_council", "regular", true, "2026-01-14T18:00:00-05:00", "2026-01-14T09:00:00-05:00", "2026-01-14T08:00:00-05:00", 9, 10],

@@ -1,0 +1,328 @@
+/* NoticeCheck design rules: spec 5.5. Plain CSS, no motion, one civic blue accent. */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --text: #1a1f29;
+  --muted: #4a5363;
+  --border: #c9ced8;
+  --accent: #1d4f91;
+  --accent-dark: #163d70;
+  --focus: #1d4f91;
+
+  /* Badge tints: dark text on light tint, border carries the color. Each badge also has a word and an icon. */
+  --meets-bg: #e8f3ec;
+  --meets-fg: #1e5631;
+  --note-bg: #eaf0f8;
+  --note-fg: #1d4f91;
+  --issue-bg: #fbf1e3;
+  --issue-fg: #7a4100;
+  --cant-bg: #eeeff2;
+  --cant-fg: #3d4452;
+
+  --radius: 4px;
+  --space: 1rem;
+  font-size: 100%;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 1rem;
+  line-height: 1.55;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+  margin: 1.5rem 0 0.75rem;
+  font-weight: 700;
+}
+h1 {
+  font-size: 1.875rem;
+}
+h2 {
+  font-size: 1.375rem;
+}
+h3 {
+  font-size: 1.125rem;
+}
+
+p,
+ul,
+ol,
+dl {
+  margin: 0 0 1rem;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+a:hover {
+  color: var(--accent-dark);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  background: var(--surface);
+  padding: 0.5rem 1rem;
+}
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 10;
+}
+
+.wrap {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 0 1rem;
+}
+
+.site-header {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.site-header .wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.5rem;
+  padding-top: 0.75rem;
+  padding-bottom: 0.75rem;
+}
+.site-name {
+  font-weight: 700;
+  font-size: 1.25rem;
+  color: var(--text);
+  text-decoration: none;
+}
+.site-nav ul {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin: 0;
+  padding: 0;
+}
+
+.demo-note {
+  background: #fff8db;
+  border-bottom: 1px solid #d9c56b;
+  color: #3d3300;
+}
+.demo-note p {
+  margin: 0;
+  padding: 0.5rem 0;
+}
+
+main {
+  padding-bottom: 3rem;
+}
+
+.site-footer {
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--muted);
+  padding: 1rem 0 2rem;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin: 0 0 1rem;
+}
+.card > :first-child {
+  margin-top: 0;
+}
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+/* Search */
+.search-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+}
+.search-form label {
+  display: block;
+  font-weight: 600;
+  width: 100%;
+}
+.search-form input[type="search"] {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #6b7383;
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+}
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.6rem 1.1rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: #ffffff;
+  cursor: pointer;
+}
+.button:hover {
+  background: var(--accent-dark);
+}
+
+.plain-list {
+  list-style: none;
+  padding: 0;
+}
+
+/* Badges */
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 2px solid currentColor;
+  border-radius: var(--radius);
+  padding: 0.25rem 0.55rem;
+  font-size: 1rem;
+  line-height: 1.3;
+}
+.badge svg {
+  flex: none;
+  width: 1.1em;
+  height: 1.1em;
+}
+.badge-label {
+  font-weight: 400;
+}
+.badge-word {
+  font-weight: 700;
+}
+.badge-meets {
+  background: var(--meets-bg);
+  color: var(--meets-fg);
+}
+.badge-note {
+  background: var(--note-bg);
+  color: var(--note-fg);
+}
+.badge-issue {
+  background: var(--issue-bg);
+  color: var(--issue-fg);
+}
+.badge-cant {
+  background: var(--cant-bg);
+  color: var(--cant-fg);
+  border-style: dashed;
+}
+
+/* Definition lists (timeline, evidence) */
+.facts {
+  display: grid;
+  grid-template-columns: minmax(8rem, 14rem) 1fr;
+  gap: 0.5rem 1rem;
+}
+.facts dt {
+  font-weight: 600;
+}
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 36rem) {
+  .facts {
+    grid-template-columns: 1fr;
+    gap: 0.15rem;
+  }
+  .facts dd {
+    margin-bottom: 0.6rem;
+  }
+}
+
+.evidence-card {
+  border-left: 4px solid var(--accent);
+}
+.hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.caveat {
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-bottom: 1rem;
+}
+th,
+td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+.table-scroll {
+  overflow-x: auto;
+}
+
+blockquote {
+  margin: 0 0 1rem;
+  padding: 0.5rem 1rem;
+  border-left: 4px solid var(--border);
+  background: var(--surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

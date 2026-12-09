@@ -139,7 +139,10 @@ export interface Notice {
   url: string;
   sha256: string;
   firstSeen: string; // ISO datetime
-  lastSeenAbsent: string; // ISO datetime
+  /** ISO datetime of the last poll that confirmed the notice was NOT online.
+   * "" means unknown (e.g. the agenda was already up on the first poll);
+   * evaluate.ts treats "" as an open-ended window start. */
+  lastSeenAbsent: string;
   archiveUrl?: string;
   archiveTime?: string;
   rawText: string;
@@ -170,14 +173,20 @@ export interface Flag {
   status: FlagStatus;
   publicText: string;
   createdAt: string;
+  /** Set when a verified clerk's reply resolves the flag (F13). */
+  resolvedAt?: string;
+  resolvedByReplyId?: string;
 }
 
 export interface Review {
   id: string;
   flagId: string;
   reviewer: string;
-  decision: "approve" | "reject" | "cant_tell";
+  /** "edit_wording" records a wording change; it resets earlier approvals (F09). */
+  decision: "approve" | "reject" | "cant_tell" | "edit_wording";
   reason?: string;
+  /** The new public text, for edit_wording decisions. */
+  newText?: string;
   createdAt: string;
 }
 

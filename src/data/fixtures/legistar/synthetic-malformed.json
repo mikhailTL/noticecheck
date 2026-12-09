@@ -1,0 +1,13 @@
+[
+  {
+    "EventBodyName": "City Council",
+    "EventDate": "2026-06-01T00:00:00",
+    "EventTime": "7:00 PM"
+  },
+  {
+    "EventId": 5002,
+    "EventBodyName": "Planning Board",
+    "EventDate": 20260602,
+    "EventTime": "7:00 PM"
+  }
+]

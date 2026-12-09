@@ -10,9 +10,16 @@ data, with no AI. Changes here are "core" (spec 9.7): a person reads every line
 before merge.
 
 ## Every rule carries its source
-- Every timing rule, agenda rule, closed-session rule and remedy in a pack has `cite`
-  and `citeUrl`. Every pack has `lastVerified` (ISO date of the last re-read of the
-  official text). The zod schema in `packSchema.ts` enforces this; do not loosen it.
+- Every rule in a pack should carry `cite` and `citeUrl`, and every pack a
+  `lastVerified` date (the last re-read of the official text). What
+  `src/rules/packSchema.ts` actually enforces today:
+  - timing rules: `cite` non-empty (`z.string().min(1)`, line 17) and `citeUrl` a
+    valid URL (line 18); fixed rules need `minNotice` (the `.refine` at lines 27-29);
+  - pack: `lastVerified` matches `YYYY-MM-DD` (line 34);
+  - `agendaDetail.cite`, `closedSession.allowedPurposesCite` and `remedy.cite` are
+    plain strings and may be empty (lines 40, 45, 51); their `citeUrl` is optional
+    (lines 41, 47, 51).
+  Fill in the optional fields anyway, and do not loosen the enforced ones.
 - When you change a rule's content, update `lastVerified` only if the statute was
   actually re-read that day, and say where (official site or mirror) in PROGRESS.md.
 - Prefer the official legislature or agency page. If only a mirror or secondary

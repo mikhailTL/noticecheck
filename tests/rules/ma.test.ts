@@ -50,13 +50,19 @@ function run(start: string, firstSeen: string, lastSeenAbsent: string, type: Mee
   return { r, d: r.details as any };
 }
 
-// [label, meeting start (Boston local, explicit offset), hand-computed deadline]
-const DEADLINES: Array<[string, string, string]> = [
+// [label, meeting start (Boston local, explicit offset), hand-computed deadline,
+//  hand-computed alternative deadline when Suffolk County's Evacuation Day (Mar 17)
+//  or Bunker Hill Day (Jun 17) -- unconfirmed statewide -- is also not counted;
+//  omitted when skipping those days does not move the deadline]
+const DEADLINES: Array<[string, string, string, string?]> = [
   // Spec 6.3 and the ordinary week (March 2026, EDT)
   ["spec 6.3: Mon 7 PM -> previous Thu 7 PM", "2026-03-16T19:00:00-04:00", "2026-03-12T19:00:00-04:00"],
-  ["Tue 7 PM -> Fri 7 PM (weekend skipped)", "2026-03-17T19:00:00-04:00", "2026-03-13T19:00:00-04:00"],
-  ["Wed 7 PM -> Mon 7 PM", "2026-03-18T19:00:00-04:00", "2026-03-16T19:00:00-04:00"],
-  ["Thu 7 PM -> Tue 7 PM", "2026-03-19T19:00:00-04:00", "2026-03-17T19:00:00-04:00"],
+  // Tue 3/17/2026 is Evacuation Day: alt reading skips it (meeting day itself excluded -> Fri 00:00).
+  ["Tue 7 PM -> Fri 7 PM (weekend skipped)", "2026-03-17T19:00:00-04:00", "2026-03-13T19:00:00-04:00", "2026-03-13T00:00:00-04:00"],
+  // alt: Tue 3/17 skipped -> Mon 3/16 (#1), Fri 3/13 (#2)
+  ["Wed 7 PM -> Mon 7 PM", "2026-03-18T19:00:00-04:00", "2026-03-16T19:00:00-04:00", "2026-03-13T19:00:00-04:00"],
+  // alt: Wed 3/18 (#1), Tue 3/17 skipped, Mon 3/16 (#2)
+  ["Thu 7 PM -> Tue 7 PM", "2026-03-19T19:00:00-04:00", "2026-03-17T19:00:00-04:00", "2026-03-16T19:00:00-04:00"],
   ["Fri 7 PM -> Wed 7 PM", "2026-03-20T19:00:00-04:00", "2026-03-18T19:00:00-04:00"],
   ["Sat 10 AM meeting (excluded day) -> Thu 00:00", "2026-03-21T10:00:00-04:00", "2026-03-19T00:00:00-04:00"],
   ["Sun 2 PM meeting (excluded day) -> Thu 00:00", "2026-03-22T14:00:00-04:00", "2026-03-19T00:00:00-04:00"],
@@ -91,7 +97,7 @@ const DEADLINES: Array<[string, string, string]> = [
   ["Sun holiday 7/4/2027: Wed 7/7 7 PM -> Fri 7/2 7 PM", "2027-07-07T19:00:00-04:00", "2027-07-02T19:00:00-04:00"],
   ["meeting ON observed Mon 7/5/2027 6 PM -> Thu 7/1 00:00", "2027-07-05T18:00:00-04:00", "2027-07-01T00:00:00-04:00"],
   // Other Saturday holidays in MA (not moved to Friday)
-  ["Juneteenth Sat 6/19/2027: Mon 6/21 7 PM -> Thu 6/17 7 PM (Fri 6/18 counted)", "2027-06-21T19:00:00-04:00", "2027-06-17T19:00:00-04:00"],
+  ["Juneteenth Sat 6/19/2027: Mon 6/21 7 PM -> Thu 6/17 7 PM (Fri 6/18 counted)", "2027-06-21T19:00:00-04:00", "2027-06-17T19:00:00-04:00", "2027-06-16T19:00:00-04:00"], // alt: Thu 6/17 Bunker Hill Day skipped -> Wed 6/16
   ["Christmas Sat 12/25/2027: Mon 12/27 7 PM -> Thu 12/23 7 PM (Fri 12/24 counted)", "2027-12-27T19:00:00-05:00", "2027-12-23T19:00:00-05:00"],
   ["New Year Sat 1/1/2028: Mon 1/3/2028 7 PM -> Thu 12/30/2027 7 PM (Fri 12/31 counted)", "2028-01-03T19:00:00-05:00", "2027-12-30T19:00:00-05:00"],
   // Weekday holidays
@@ -99,7 +105,7 @@ const DEADLINES: Array<[string, string, string]> = [
   ["New Year Fri 1/1/2027: Mon 1/4/2027 7 PM -> Wed 12/30/2026 7 PM", "2027-01-04T19:00:00-05:00", "2026-12-30T19:00:00-05:00"],
   ["Veterans Day Wed 11/11/2026: Thu 11/12 7 PM -> Mon 11/9 7 PM", "2026-11-12T19:00:00-05:00", "2026-11-09T19:00:00-05:00"],
   ["Veterans Day Wed 11/11/2026: Fri 11/13 10 AM -> Tue 11/10 10 AM", "2026-11-13T10:00:00-05:00", "2026-11-10T10:00:00-05:00"],
-  ["Juneteenth Fri 6/19/2026: Mon 6/22 7 PM -> Wed 6/17 7 PM", "2026-06-22T19:00:00-04:00", "2026-06-17T19:00:00-04:00"],
+  ["Juneteenth Fri 6/19/2026: Mon 6/22 7 PM -> Wed 6/17 7 PM", "2026-06-22T19:00:00-04:00", "2026-06-17T19:00:00-04:00", "2026-06-16T19:00:00-04:00"], // alt: Wed 6/17 Bunker Hill Day skipped -> Tue 6/16
   ["MLK Day Mon 1/19/2026: Tue 1/20 7 PM -> Thu 1/15 7 PM", "2026-01-20T19:00:00-05:00", "2026-01-15T19:00:00-05:00"],
   ["Washington's Birthday Mon 2/16/2026: Wed 2/18 7 PM -> Fri 2/13 7 PM", "2026-02-18T19:00:00-05:00", "2026-02-13T19:00:00-05:00"],
   ["Labor Day Mon 9/7/2026: Wed 9/9 7 AM -> Fri 9/4 7 AM", "2026-09-09T07:00:00-04:00", "2026-09-04T07:00:00-04:00"],
@@ -107,12 +113,19 @@ const DEADLINES: Array<[string, string, string]> = [
 ];
 
 describe("MA timing: hand-computed deadlines (G.L. c. 30A s. 20(b))", () => {
-  it.each(DEADLINES)("%s", (_label, start, deadline) => {
+  it.each(DEADLINES)("%s", (_label, start, deadline, alt) => {
     // First seen one minute after the deadline, last seen absent exactly at it.
+    // Any alt deadline is earlier, so both readings say late.
     const { r, d } = run(start, shift(deadline, MIN), iso(deadline));
     expect(d.ruleKind).toBe("fixed");
-    expect(d.readings).toHaveLength(1);
+    expect(d.readings).toHaveLength(alt ? 2 : 1);
     expect(d.readings[0].deadline).toBe(iso(deadline));
+    expect(d.readings[0].label).not.toContain("unconfirmed");
+    if (alt) {
+      expect(d.readings[1].deadline).toBe(iso(alt));
+      expect(d.readings[1].label).toBe(`${d.readings[0].label}, also not counting unconfirmed MA state/county holidays`);
+      expect(d.readings.map((x: any) => x.verdict)).toEqual(["possible_issue", "possible_issue"]);
+    }
     expect(r.ruleCite).toBe("Mass. Gen. Laws c. 30A, s. 20(b)");
     expect(r.result).toBe("note");
     expect(d.downgradedFrom).toBe("possible_issue");
@@ -120,11 +133,20 @@ describe("MA timing: hand-computed deadlines (G.L. c. 30A s. 20(b))", () => {
 });
 
 describe("MA timing: window boundaries around each hand-computed deadline", () => {
-  const boundaryCases = DEADLINES.flatMap(([label, start, deadline]) => [
-    // firstSeen exactly at the deadline -> meets
-    [`${label} | first seen AT deadline`, start, iso(deadline), shift(deadline, -60 * MIN), "meets_the_rule", undefined],
+  const boundaryCases = DEADLINES.flatMap(([label, start, deadline, alt]) => [
+    // firstSeen exactly at the deadline -> meets; but if the alt reading's deadline
+    // is earlier, that reading says late and the readings disagree -> can't tell
+    [`${label} | first seen AT deadline`, start, iso(deadline), shift(deadline, -60 * MIN), alt ? "cant_tell" : "meets_the_rule", undefined],
     // deadline strictly inside (absent, firstSeen] -> can't tell
     [`${label} | deadline inside window`, start, shift(deadline, MIN), shift(deadline, -MIN), "cant_tell", undefined],
+    ...(alt
+      ? [
+          // first seen exactly at the (earlier) alt deadline -> meets under both readings
+          [`${label} | first seen AT alt deadline`, start, iso(alt), shift(alt, -60 * MIN), "meets_the_rule", undefined],
+          // alt deadline inside the window, base already met -> readings disagree
+          [`${label} | alt deadline inside window`, start, shift(alt, MIN), shift(alt, -MIN), "cant_tell", undefined],
+        ]
+      : []),
   ] as Array<[string, string, string, string, string, string | undefined]>);
 
   it.each(boundaryCases)("%s", (_label, start, firstSeen, absent, expected, downgradedFrom) => {
