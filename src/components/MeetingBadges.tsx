@@ -1,6 +1,6 @@
 import * as React from "react";
 import type { CheckKind, CheckResult } from "@/types";
-import { Badge } from "./Badge";
+import { Badge, UnderReviewTag } from "./Badge";
 
 const LABELS: Array<[CheckKind, string]> = [
   ["timing", "Timing"],
@@ -10,17 +10,16 @@ const LABELS: Array<[CheckKind, string]> = [
 
 /**
  * The three badges shown for every meeting (spec 5.1 screen 2).
- * A "Possible issue" is shown only after people have reviewed it (spec 5.2,
- * F09): pass the ids of checks that have a public flag in reviewedCheckIds.
- * Until then it shows the Can't tell badge with "under review" as its reason,
- * so the public only ever sees the four result words (spec 5.2).
+ * Checks in underReviewCheckIds (see lookup.underReviewCheckIds) show the
+ * neutral "Under review" marker instead of a result badge: their result is not
+ * public until two volunteers approve it (spec 5.2, F09).
  */
 export function MeetingBadges({
   byKind,
-  reviewedCheckIds,
+  underReviewCheckIds,
 }: {
   byKind: Partial<Record<CheckKind, CheckResult>>;
-  reviewedCheckIds: ReadonlySet<string>;
+  underReviewCheckIds: ReadonlySet<string>;
 }) {
   return (
     <ul className="badge-row" aria-label="Check results">
@@ -28,8 +27,8 @@ export function MeetingBadges({
         const check = byKind[kind];
         return (
           <li key={kind}>
-            {check && check.result === "possible_issue" && !reviewedCheckIds.has(check.id) ? (
-              <Badge label={label} result="cant_tell" detail="under review" />
+            {check && underReviewCheckIds.has(check.id) ? (
+              <UnderReviewTag label={label} />
             ) : check ? (
               <Badge label={label} result={check.result} />
             ) : kind === "timing" ? (

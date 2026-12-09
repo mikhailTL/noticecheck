@@ -48,11 +48,19 @@ Done in wave 0:
 Done in wave 1 (docs and config, commit 566675e):
 - [x] CLAUDE.md, `.claude/settings.json`, `.claude/rules/legal-rules.md`, PROGRESS.md.
 - [x] Decision records: 0001 (website posting-place downgrade, open for owner),
-      0002 (holiday calendar, accepted for pilot; TX 662.003 and MA Suffolk holidays
-      being added as alternative readings).
+      0002 (holiday calendar, accepted for pilot; uncertain TX/MA days handled as
+      alternative readings that can only yield Can't tell).
 
-Tests at time of writing (`npx vitest run`; more suites are landing): CA 60, FL 56,
-MA 150, NY 62, TX 129.
+Tests: run `npx vitest run`; see docs/BUILD_STATUS.md for the final counts.
+
+Deferred:
+- To M7: the "Follow" button with email alerts, and ZIP search. Search by body name
+  works. Spec 5.1 (screen 1-2) and F01 are only partly met.
+
+Run requirement:
+- A real collector run needs `NOTICECHECK_CONTACT` set or an explicit `userAgent`
+  (spec 9.4 named user agent with a contact). Without either, it stops with
+  `MissingContactError`.
 
 In progress (wave 1, parallel workers):
 - [ ] Legistar adapter with fixture-replay tests (spec 9.2, 9.4)
@@ -63,8 +71,12 @@ In progress (wave 1, parallel workers):
 - [ ] Public pages
 
 Open decisions for the owner:
-- 0001: downgrade on "unconfirmed" (current) vs only on "no" vs confirm MA/NY.
+- 0001 (still open): downgrade to Note when the posting place is unconfirmed
+  (current) vs only on "no" vs confirm MA/NY.
 - Strict business-day reading (TX): confirm the new "start of the n-th counted day".
+- Spec 6.2 says Florida timing results are "only Note ... never Possible issue", but
+  the FL school-board 2-day rule (s. 1001.372(2)(c), fixed, website "yes") can
+  produce Possible issue. Owner to reconcile the spec and the pack.
 
 Time: estimate and actual not recorded for this session.
 
@@ -73,16 +85,16 @@ Time: estimate and actual not recorded for this session.
 | # | Slice | Status |
 |---|---|---|
 | M0 | Repo, CLAUDE.md, settings, hooks, sandbox, CI | partial: CLAUDE.md and settings done; hooks, sandbox, CI, Supabase starter not done |
-| M1 | Rule packs and deadline code; 40+ statute-based cases per state | code done; 40+ cases per state at time of writing (see test counts above); owner review of the strict business-day reading pending |
+| M1 | Rule packs and deadline code; 40+ statute-based cases per state | code done; per-state counts in docs/BUILD_STATUS.md; owner review of the strict business-day reading pending |
 | M2 | Legistar collector for one body | in progress |
 | M3 | Timing check end to end with flags (fixture in, draft flag out) | in progress |
 | M4 | Clarity and closed-session AI checks (section 10 targets) | in progress (reader only) |
 | M5 | Review queue and replies; RLS tests | in progress (queue only) |
 | M6 | Public pages and evidence cards; Playwright, accessibility | in progress (pages only) |
-| M7 | Alerts and Spanish summaries | not started |
+| M7 | Alerts and Spanish summaries | not started; also takes the deferred Follow button and ZIP search |
 | M8 | Clerk pre-flight | not started |
 | M9 | Hardening, security checklist (14.6), 2-week pilot | not started |
 
-Known gaps carried forward: TX state holidays and MA Suffolk holidays handled only as
-alternative readings (0002); MA/NY website
+Known gaps carried forward: uncertain TX and MA days handled only as alternative
+readings (0002); MA/NY website
 posting place unconfirmed (0001); see spec section 17.

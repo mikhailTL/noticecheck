@@ -2,15 +2,20 @@
  * Legal-holiday calendar for the "legal_holiday" exclusion (e.g. Mass. Gen.
  * Laws c. 30A s. 20(b), Tex. Gov't Code 551.043(a)).
  *
- * Pilot simplification (spec section 17 gaps): US federal holidays for every
- * state, plus Massachusetts' Patriots' Day. Other state-only holidays (e.g.
- * Texas state holidays under Gov't Code 662.003) are NOT modeled yet.
+ * Certain holidays: US federal holidays for every state, plus Massachusetts'
+ * Patriots' Day. Days whose status is unconfirmed are NOT certain holidays;
+ * they are modeled as alternative readings (decision record 0002):
+ *  - uncertainHolidays(): may be holidays (TX 662.003(b), MA Suffolk County).
+ *  - uncertainNonHolidays(): excluded by default but may be TX business days
+ *    (Columbus Day, weekend-shifted observed dates).
+ * deadline.ts recounts with each and adds readings only when a deadline changes.
  *
  * Observance (holiday falling on a weekend):
  *  - default (federal rule): Saturday -> preceding Friday, Sunday -> following Monday.
  *  - MA: Sunday -> following Monday only (Mass. Gen. Laws c. 4 s. 7, cl. 18);
  *    a Saturday holiday is not moved to Friday.
- *  - TX: unconfirmed; the federal rule is used (gap).
+ *  - TX: unconfirmed; the federal rule is the base reading, and the unshifted
+ *    reading is tried via uncertainNonHolidays().
  *
  * All dates here are "wall dates" (UTC midnight standing for a local date).
  */
@@ -141,6 +146,53 @@ export function isUncertainHoliday(wallDate: Date, state?: USState): boolean {
     uncertainCache.set(key, set);
   }
   return set.has(iso(wallDate));
+}
+
+/**
+ * The mirror of uncertainHolidays (rules overseer finding P5): days the engine
+ * excludes by default that MAY be ordinary business days in the state.
+ *  - TX: Columbus Day (not in Tex. Gov't Code 662.003(a)'s national-holiday
+ *    list), and every weekend-shifted observed date (Fri before a Saturday
+ *    holiday, Mon after a Sunday holiday); whether Texas shifts is unconfirmed.
+ * The engine recounts treating these as counted days; if that changes a
+ * deadline, the extra readings make evaluate.ts return Can't tell.
+ */
+export function uncertainNonHolidays(year: number, state?: USState): NamedHoliday[] {
+  if (state !== "TX") return [];
+  const out: NamedHoliday[] = [{ date: nthWeekdayOfMonth(year, 9, 1, 2), name: "Columbus Day (not a TX state holiday?)" }];
+  const fixed: Array<[number, number, number, string]> = [
+    [year, 0, 1, "New Year's Day"],
+    [year + 1, 0, 1, "New Year's Day"],
+    [year, 5, 19, "Juneteenth"],
+    [year, 6, 4, "Independence Day"],
+    [year, 10, 11, "Veterans Day"],
+    [year, 11, 25, "Christmas Day"],
+  ];
+  for (const [y, m, d, name] of fixed) {
+    const actual = dateUTC(y, m, d);
+    const dow = actual.getUTCDay();
+    if (dow === 6) out.push({ date: dateUTC(y, m, d - 1), name: `${name} (observed Friday; TX shifting unconfirmed)` });
+    if (dow === 0) out.push({ date: dateUTC(y, m, d + 1), name: `${name} (observed Monday; TX shifting unconfirmed)` });
+  }
+  return out.filter((h) => h.date.getUTCFullYear() === year);
+}
+
+const nonHolidayCache = new Map<string, Set<string>>();
+
+/** Whether the wall date is a default-excluded day that may be a business day (see uncertainNonHolidays). */
+export function isUncertainNonHoliday(wallDate: Date, state?: USState): boolean {
+  const year = wallDate.getUTCFullYear();
+  const key = `${state ?? "US"}:${year}`;
+  let set = nonHolidayCache.get(key);
+  if (!set) {
+    set = new Set(uncertainNonHolidays(year, state).map((h) => iso(h.date)));
+    nonHolidayCache.set(key, set);
+  }
+  return set.has(iso(wallDate));
+}
+
+export function hasUncertainNonHolidays(state?: USState): boolean {
+  return state === "TX";
 }
 
 /** Whether the wall date (UTC midnight = local date) is a legal holiday in `state`. */

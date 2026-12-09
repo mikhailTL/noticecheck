@@ -9,7 +9,7 @@
  */
 import { afterEach, describe, expect, it } from "vitest";
 import { addWallDays, startOfWallDay, toInstant, toWall } from "@/rules/wallclock";
-import { federalHolidays, hasUncertainHolidays, isLegalHoliday, isUncertainHoliday, isWeekend, legalHolidays, uncertainHolidays } from "@/rules/holidays";
+import { federalHolidays, hasUncertainHolidays, hasUncertainNonHolidays, isLegalHoliday, isUncertainHoliday, isUncertainNonHoliday, isWeekend, legalHolidays, uncertainHolidays, uncertainNonHolidays } from "@/rules/holidays";
 import { computeDeadline } from "@/rules/deadline";
 import { candidateRules, checkTiming, PHYSICAL_POSTING_NOTE } from "@/rules/evaluate";
 import { loadRulePack } from "@/rules/loadPack";
@@ -324,6 +324,37 @@ describe("holidays: uncertain state/county holidays", () => {
   });
 });
 
+describe("holidays: uncertain non-holidays (TX days excluded by default that may be business days)", () => {
+  const dates = (list: { date: Date }[]) => list.map((h) => day(h.date));
+
+  it("TX 2026 is exactly Columbus Day and the observed Independence Day", () => {
+    expect(dates(uncertainNonHolidays(2026, "TX"))).toEqual(["2026-10-12", "2026-07-03"]);
+    expect(isUncertainNonHoliday(W(2026, 7, 3), "TX")).toBe(true);
+    expect(isUncertainNonHoliday(W(2026, 10, 12), "TX")).toBe(true);
+    expect(isUncertainNonHoliday(W(2026, 7, 4), "TX")).toBe(false);
+    // still legal holidays on the default (federal) calendar
+    expect(isLegalHoliday(W(2026, 7, 3), "TX")).toBe(true);
+    expect(isLegalHoliday(W(2026, 10, 12), "TX")).toBe(true);
+  });
+
+  it("TX 2027 includes Jun 18, Jul 5, Dec 24 and Dec 31 (plus Columbus Day Oct 11)", () => {
+    const d = dates(uncertainNonHolidays(2027, "TX"));
+    for (const x of ["2027-06-18", "2027-07-05", "2027-12-24", "2027-12-31"]) expect(d, x).toContain(x);
+    expect([...d].sort()).toEqual(["2027-06-18", "2027-07-05", "2027-10-11", "2027-12-24", "2027-12-31"]);
+    expect(isUncertainNonHoliday(W(2027, 12, 31), "TX")).toBe(true);
+  });
+
+  it("empty for MA and other states", () => {
+    for (const st of ["MA", "CA", "FL", "NY", undefined] as const) {
+      expect(uncertainNonHolidays(2026, st), String(st)).toEqual([]);
+      expect(uncertainNonHolidays(2027, st), String(st)).toEqual([]);
+      expect(hasUncertainNonHolidays(st), String(st)).toBe(false);
+    }
+    expect(hasUncertainNonHolidays("TX")).toBe(true);
+    expect(isUncertainNonHoliday(W(2026, 7, 3), "MA")).toBe(false);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // deadline.ts
 // ---------------------------------------------------------------------------
@@ -488,12 +519,44 @@ describe("computeDeadline: business_days", () => {
 
   it("skips the observed Independence Day (Fri Jul 3 2026)", () => {
     // Tue 2026-07-07: Mon 6, (Fri 3 holiday, weekend), Thu 2, Wed 1 -> lenient Thu Jul 2 00:00 CDT, strict Wed Jul 1 00:00 CDT.
-    expect(deadlines("2026-07-07T10:00:00-05:00", TX_RULE, CHI, "TX")).toEqual(["2026-07-02T05:00:00.000Z", "2026-07-01T05:00:00.000Z"]);
+    // TX extra pair (Fri Jul 3 counted as a business day, Sat-to-Fri shifting unconfirmed for TX):
+    // Mon 6, Fri 3, Thu 2 -> lenient Fri Jul 3 00:00 CDT, strict Thu Jul 2 00:00 CDT.
+    const r = computeDeadline(I("2026-07-07T10:00:00-05:00"), TX_RULE, CHI, "TX");
+    expect(r.map((x) => iso(x.deadline))).toEqual([
+      "2026-07-02T05:00:00.000Z",
+      "2026-07-01T05:00:00.000Z",
+      "2026-07-03T05:00:00.000Z",
+      "2026-07-02T05:00:00.000Z",
+    ]);
+    expect(r[2]!.readingLabel).toContain(", counting days that may not be TX holidays");
+    expect(r[3]!.readingLabel).toContain(", counting days that may not be TX holidays");
+    expect(r[0]!.readingLabel).not.toContain("may not be");
   });
 
   it("skips Fri Dec 31 2027 (observed New Year's Day 2028) across the year boundary", () => {
     // Tue 2028-01-04: Mon Jan 3, (Fri Dec 31 holiday, weekend), Thu Dec 30, Wed Dec 29.
-    expect(deadlines("2028-01-04T10:00:00-06:00", TX_RULE, CHI, "TX")).toEqual(["2027-12-30T06:00:00.000Z", "2027-12-29T06:00:00.000Z"]);
+    // TX extra pair (Dec 31 counted): Mon Jan 3, Fri Dec 31, Thu Dec 30 -> lenient Fri Dec 31 00:00 CST, strict Thu Dec 30 00:00 CST.
+    const r = computeDeadline(I("2028-01-04T10:00:00-06:00"), TX_RULE, CHI, "TX");
+    expect(r.map((x) => iso(x.deadline))).toEqual([
+      "2027-12-30T06:00:00.000Z",
+      "2027-12-29T06:00:00.000Z",
+      "2027-12-31T06:00:00.000Z",
+      "2027-12-30T06:00:00.000Z",
+    ]);
+    expect(r[2]!.readingLabel).toContain(", counting days that may not be TX holidays");
+  });
+
+  it("Columbus Day (Mon Oct 12 2026): excluded federally, extra TX pair counts it", () => {
+    // Wed 2026-10-14. Base: Tue 13, (Mon 12 holiday, weekend), Fri 9, Thu 8 -> lenient Fri Oct 9 00:00 CDT, strict Thu Oct 8 00:00 CDT.
+    // Extra pair: Tue 13, Mon 12, Fri 9 -> lenient Sat Oct 10 00:00 CDT, strict Fri Oct 9 00:00 CDT.
+    expect(deadlines("2026-10-14T18:00:00-05:00", TX_RULE, CHI, "TX")).toEqual([
+      "2026-10-09T05:00:00.000Z",
+      "2026-10-08T05:00:00.000Z",
+      "2026-10-10T05:00:00.000Z",
+      "2026-10-09T05:00:00.000Z",
+    ]);
+    // No uncertain non-holidays outside TX: base pair only.
+    expect(deadlines("2026-10-14T18:00:00-05:00", TX_RULE, CHI, "CA")).toEqual(["2026-10-09T05:00:00.000Z", "2026-10-08T05:00:00.000Z"]);
   });
 
   it("crosses spring forward with local midnights", () => {

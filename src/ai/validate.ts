@@ -16,6 +16,7 @@ export const REASON_NOT_CONFIGURED = "AI reader not configured";
 export const REASON_FAILED = "The AI answer failed its checks twice, so this is marked Can't tell.";
 export const REASON_DISCARDED =
   "The AI answer was discarded because its quote was not found word for word in the agenda.";
+export const REASON_CONFLICTING = "The AI reader gave conflicting answers for this item, so it is marked Can't tell.";
 export const REASON_NOT_ANSWERED = "The AI reader gave no usable answer for this item.";
 
 export const MAX_ATTEMPTS = 2; // first try + one retry

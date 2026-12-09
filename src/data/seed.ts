@@ -14,7 +14,7 @@ import type { User } from "@/review/types";
 import { checkTiming } from "@/rules/evaluate";
 import { loadRulePack } from "@/rules/loadPack";
 import { RESULT_WORDS } from "@/components/Badge";
-import { formatDateTime, formatHours, STATE_NAMES } from "@/components/format";
+import { amountWords, excludeWords, formatDateTime, formatHours, STATE_NAMES } from "@/components/format";
 import type { AgendaItem, Body, CheckResult, Flag, Meeting, Notice, RulePack } from "@/types";
 
 export const DEMO_DATA_NOTE = "Demo data: every body, meeting and notice here is made up.";
@@ -172,20 +172,12 @@ const MEETINGS: MeetingSeed[] = [
   },
 ];
 
-function listWords(words: string[]): string {
-  if (words.length <= 1) return words.join("");
-  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
-}
-
 function minNoticeWords(pack: RulePack, cite: string): string {
   const rule = pack.timing.find((r) => r.cite === cite);
   const mn = rule?.minNotice;
   if (!mn) return "reasonable notice, with no fixed number";
-  const unit = mn.unit === "hours" ? "hours" : mn.unit === "business_days" ? "business days" : "calendar days";
-  const exclude = mn.exclude?.length
-    ? `, not counting ${listWords(mn.exclude.map((e) => (e === "legal_holiday" ? "legal holidays" : `${e[0]!.toUpperCase()}${e.slice(1)}s`)))}`
-    : "";
-  return `notice at least ${mn.value} ${unit} before the meeting${exclude}`;
+  const exclude = mn.exclude?.length ? `, not counting ${excludeWords(mn.exclude)}` : "";
+  return `notice at least ${amountWords(mn.value, mn.unit)} before the meeting${exclude}`;
 }
 
 /** Builds the public flag wording (spec 5.3 pattern) from a real check result. Describes the notice, never a person. */

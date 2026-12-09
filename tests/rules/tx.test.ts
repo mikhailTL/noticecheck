@@ -56,15 +56,29 @@ const shift = (s: string, ms: number) => new Date(new Date(s).getTime() + ms).to
 const run = (meetingStart: string, firstSeen: string, absent = "", type: MeetingType = "regular") =>
   checkTiming(n(firstSeen, absent), m(meetingStart, type), pack, TZ);
 const details = (r: ReturnType<typeof checkTiming>) => r.details as any;
+const M = "meets_the_rule";
+const P = "possible_issue";
 
 // ---------------------------------------------------------------------------
 // 1. Deadline computation:
-//    [case, meeting start, lenient, strict, alt lenient, alt strict]
+//    [case, meeting start, lenient, strict, more, fewer]
 //    lenient = 00:00 local on D+1, strict = 00:00 local on D.
-//    alt* = same with TX state holidays also excluded (D'), or null when D' = D
-//    (then exactly two readings must be returned).
+//    more  = [lenient, strict] recounted with TX state holidays also excluded
+//            (D', earlier than D), or null when D' = D.
+//    fewer = [lenient, strict] recounted with Columbus Day and weekend-shifted
+//            observed dates counted as business days (D'', later than D), or
+//            null when D'' = D.
+//    Readings order: base, more, fewer -> 2, 4 or 6 readings.
+//
+//    No 6-reading row exists: across 2026-2100 the nearest weekday TX-only
+//    holiday and uncertain non-holiday are 11 calendar days apart (Fri after
+//    Thanksgiving 2029-11-23 vs Mon 2029-11-12), more than any 3-business-day
+//    counting span can cover; where they coincide (e.g. Fri 2027-12-24, Christmas
+//    observed and a TX holiday) the day is already base-excluded, so "more"
+//    changes nothing.
 // ---------------------------------------------------------------------------
-type DeadlineCase = [string, string, string, string, string | null, string | null];
+type Pair = [string, string];
+type DeadlineCase = [string, string, string, string, Pair | null, Pair | null];
 const deadlineCases: DeadlineCase[] = [
   // Ordinary weeks (March 2026, after DST start; CDT = -05:00)
   ["Mon 03-16 meeting: Fri13, Thu12, Wed11 -> D=Wed 03-11", "2026-03-16T18:00:00-05:00", "2026-03-12T00:00:00-05:00", "2026-03-11T00:00:00-05:00", null, null],
@@ -87,32 +101,42 @@ const deadlineCases: DeadlineCase[] = [
   // Veterans Day: Wed 2026-11-11
   ["Fri 11-13: Thu12, [Wed11 Veterans Day], Tue10, Mon9 -> D=Mon 11-09", "2026-11-13T18:00:00-06:00", "2026-11-10T00:00:00-06:00", "2026-11-09T00:00:00-06:00", null, null],
   // Thanksgiving: Thu 2026-11-26 (Fri 11-27 is a TX state holiday: uncertain -> alt readings)
-  ["Mon 11-30: Fri27, [Thu26 Thanksgiving], Wed25, Tue24 -> D=Tue 11-24; alt [Fri27 TX], Wed25, Tue24, Mon23 -> D'=Mon 11-23", "2026-11-30T18:00:00-06:00", "2026-11-25T00:00:00-06:00", "2026-11-24T00:00:00-06:00", "2026-11-24T00:00:00-06:00", "2026-11-23T00:00:00-06:00"],
-  ["Tue 12-01: Mon30, Fri27, [Thu26], Wed25 -> D=Wed 11-25; alt Mon30, [Fri27 TX], Wed25, Tue24 -> D'=Tue 11-24", "2026-12-01T18:00:00-06:00", "2026-11-26T00:00:00-06:00", "2026-11-25T00:00:00-06:00", "2026-11-25T00:00:00-06:00", "2026-11-24T00:00:00-06:00"],
+  ["Mon 11-30: Fri27, [Thu26 Thanksgiving], Wed25, Tue24 -> D=Tue 11-24; alt [Fri27 TX], Wed25, Tue24, Mon23 -> D'=Mon 11-23", "2026-11-30T18:00:00-06:00", "2026-11-25T00:00:00-06:00", "2026-11-24T00:00:00-06:00", ["2026-11-24T00:00:00-06:00", "2026-11-23T00:00:00-06:00"], null],
+  ["Tue 12-01: Mon30, Fri27, [Thu26], Wed25 -> D=Wed 11-25; alt Mon30, [Fri27 TX], Wed25, Tue24 -> D'=Tue 11-24", "2026-12-01T18:00:00-06:00", "2026-11-26T00:00:00-06:00", "2026-11-25T00:00:00-06:00", ["2026-11-25T00:00:00-06:00", "2026-11-24T00:00:00-06:00"], null],
   ["Fri 11-27 (meeting on the TX day, not counted anyway): [Thu26], Wed25, Tue24, Mon23 -> D=Mon 11-23; no alt", "2026-11-27T10:00:00-06:00", "2026-11-24T00:00:00-06:00", "2026-11-23T00:00:00-06:00", null, null],
   ["Thu 11-26 (meeting on the holiday): Wed25, Tue24, Mon23 -> D=Mon 11-23", "2026-11-26T10:00:00-06:00", "2026-11-24T00:00:00-06:00", "2026-11-23T00:00:00-06:00", null, null],
   // Christmas: Fri 2026-12-25
-  ["Mon 12-28: [Fri25 Christmas], Thu24, Wed23, Tue22 -> D=Tue 12-22; alt [Thu24 TX], Wed23, Tue22, Mon21 -> D'=Mon 12-21", "2026-12-28T18:00:00-06:00", "2026-12-23T00:00:00-06:00", "2026-12-22T00:00:00-06:00", "2026-12-22T00:00:00-06:00", "2026-12-21T00:00:00-06:00"],
-  ["Tue 12-29: Mon28, [Fri25], Thu24, Wed23 -> D=Wed 12-23; alt Mon28, [Thu24 TX], Wed23, Tue22 -> D'=Tue 12-22", "2026-12-29T18:00:00-06:00", "2026-12-24T00:00:00-06:00", "2026-12-23T00:00:00-06:00", "2026-12-23T00:00:00-06:00", "2026-12-22T00:00:00-06:00"],
+  ["Mon 12-28: [Fri25 Christmas], Thu24, Wed23, Tue22 -> D=Tue 12-22; alt [Thu24 TX], Wed23, Tue22, Mon21 -> D'=Mon 12-21", "2026-12-28T18:00:00-06:00", "2026-12-23T00:00:00-06:00", "2026-12-22T00:00:00-06:00", ["2026-12-22T00:00:00-06:00", "2026-12-21T00:00:00-06:00"], null],
+  ["Tue 12-29: Mon28, [Fri25], Thu24, Wed23 -> D=Wed 12-23; alt Mon28, [Thu24 TX], Wed23, Tue22 -> D'=Tue 12-22", "2026-12-29T18:00:00-06:00", "2026-12-24T00:00:00-06:00", "2026-12-23T00:00:00-06:00", ["2026-12-23T00:00:00-06:00", "2026-12-22T00:00:00-06:00"], null],
   // New Year's Day: Fri 2027-01-01 (count crosses the year boundary)
   ["Mon 2027-01-04: [Fri 01-01 New Year], Thu12-31, Wed12-30, Tue12-29 -> D=Tue 2026-12-29; no TX day in span (12-24/12-26 before D)", "2027-01-04T18:00:00-06:00", "2026-12-30T00:00:00-06:00", "2026-12-29T00:00:00-06:00", null, null],
   // MLK Day: Mon 2027-01-18 (3rd Monday of Jan 2027)
   ["Tue 2027-01-19 (meeting on the TX day): [Mon18 MLK], Fri15, Thu14, Wed13 -> D=Wed 01-13; no alt", "2027-01-19T18:00:00-06:00", "2027-01-14T00:00:00-06:00", "2027-01-13T00:00:00-06:00", null, null],
-  ["Wed 2027-01-20: Tue19, [Mon18 MLK], Fri15, Thu14 -> D=Thu 01-14; alt [Tue19 TX], [Mon18], Fri15, Thu14, Wed13 -> D'=Wed 01-13", "2027-01-20T18:00:00-06:00", "2027-01-15T00:00:00-06:00", "2027-01-14T00:00:00-06:00", "2027-01-14T00:00:00-06:00", "2027-01-13T00:00:00-06:00"],
+  ["Wed 2027-01-20: Tue19, [Mon18 MLK], Fri15, Thu14 -> D=Thu 01-14; alt [Tue19 TX], [Mon18], Fri15, Thu14, Wed13 -> D'=Wed 01-13", "2027-01-20T18:00:00-06:00", "2027-01-15T00:00:00-06:00", "2027-01-14T00:00:00-06:00", ["2027-01-14T00:00:00-06:00", "2027-01-13T00:00:00-06:00"], null],
   // Juneteenth: Fri 2026-06-19
   ["Mon 06-22: [Fri19 Juneteenth], Thu18, Wed17, Tue16 -> D=Tue 06-16", "2026-06-22T18:00:00-05:00", "2026-06-17T00:00:00-05:00", "2026-06-16T00:00:00-05:00", null, null],
   // Independence Day: Sat 2026-07-04, observed Fri 2026-07-03
-  ["Mon 07-06: [Fri03 observed July 4], Thu02, Wed01, Tue06-30 -> D=Tue 06-30", "2026-07-06T18:00:00-05:00", "2026-07-01T00:00:00-05:00", "2026-06-30T00:00:00-05:00", null, null],
-  ["Tue 07-07: Mon06, [Fri03 observed], Thu02, Wed01 -> D=Wed 07-01", "2026-07-07T18:00:00-05:00", "2026-07-02T00:00:00-05:00", "2026-07-01T00:00:00-05:00", null, null],
+  ["Mon 07-06: [Fri03 observed July 4], Thu02, Wed01, Tue06-30 -> D=Tue 06-30; fewer Fri03, Thu02, Wed01 -> D''=Wed 07-01", "2026-07-06T18:00:00-05:00", "2026-07-01T00:00:00-05:00", "2026-06-30T00:00:00-05:00", null, ["2026-07-02T00:00:00-05:00", "2026-07-01T00:00:00-05:00"]],
+  ["Tue 07-07: Mon06, [Fri03 observed], Thu02, Wed01 -> D=Wed 07-01; fewer Mon06, Fri03, Thu02 -> D''=Thu 07-02", "2026-07-07T18:00:00-05:00", "2026-07-02T00:00:00-05:00", "2026-07-01T00:00:00-05:00", null, ["2026-07-03T00:00:00-05:00", "2026-07-02T00:00:00-05:00"]],
+  // Columbus Day Mon 2026-10-12 (federal, maybe not a TX holiday)
+  ["Thu 10-15: Wed14, Tue13, [Mon12 Columbus], Fri09 -> D=Fri 10-09; fewer Wed14, Tue13, Mon12 -> D''=Mon 10-12", "2026-10-15T18:00:00-05:00", "2026-10-10T00:00:00-05:00", "2026-10-09T00:00:00-05:00", null, ["2026-10-13T00:00:00-05:00", "2026-10-12T00:00:00-05:00"]],
+  ["Tue 10-13: [Mon12 Columbus], Fri09, Thu08, Wed07 -> D=Wed 10-07; fewer Mon12, Fri09, Thu08 -> D''=Thu 10-08", "2026-10-13T18:00:00-05:00", "2026-10-08T00:00:00-05:00", "2026-10-07T00:00:00-05:00", null, ["2026-10-09T00:00:00-05:00", "2026-10-08T00:00:00-05:00"]],
+  ["Mon 10-12 (meeting on Columbus Day): Fri09, Thu08, Wed07 -> D=Wed 10-07; no alt", "2026-10-12T18:00:00-05:00", "2026-10-08T00:00:00-05:00", "2026-10-07T00:00:00-05:00", null, null],
+  // 2027 weekend-shifted observed dates: Fri 06-18 (Juneteenth Sat), Mon 07-05 (July 4 Sun),
+  // Fri 12-24 (Christmas Sat; also a TX Dec 24 holiday, base-excluded already), Fri 12-31 (Jan 1 2028 Sat)
+  ["Tue 2027-06-22: Mon21, [Fri18 observed Juneteenth], Thu17, Wed16 -> D=Wed 06-16; fewer Mon21, Fri18, Thu17 -> D''=Thu 06-17", "2027-06-22T18:00:00-05:00", "2027-06-17T00:00:00-05:00", "2027-06-16T00:00:00-05:00", null, ["2027-06-18T00:00:00-05:00", "2027-06-17T00:00:00-05:00"]],
+  ["Tue 2027-07-06: [Mon05 observed July 4], Fri02, Thu01, Wed06-30 -> D=Wed 06-30; fewer Mon05, Fri02, Thu01 -> D''=Thu 07-01", "2027-07-06T18:00:00-05:00", "2027-07-01T00:00:00-05:00", "2027-06-30T00:00:00-05:00", null, ["2027-07-02T00:00:00-05:00", "2027-07-01T00:00:00-05:00"]],
+  ["Tue 2027-12-28: Mon27, [Fri24 observed Christmas + TX Dec 24], Thu23, Wed22 -> D=Wed 12-22; more: no change (Dec 26 is Sun); fewer Mon27, Fri24, Thu23 -> D''=Thu 12-23", "2027-12-28T18:00:00-06:00", "2027-12-23T00:00:00-06:00", "2027-12-22T00:00:00-06:00", null, ["2027-12-24T00:00:00-06:00", "2027-12-23T00:00:00-06:00"]],
+  ["Mon 2028-01-03: [Fri 12-31 observed New Year 2028], Thu30, Wed29, Tue28 -> D=Tue 2027-12-28; fewer Fri31, Thu30, Wed29 -> D''=Wed 12-29", "2028-01-03T18:00:00-06:00", "2027-12-29T00:00:00-06:00", "2027-12-28T00:00:00-06:00", null, ["2027-12-30T00:00:00-06:00", "2027-12-29T00:00:00-06:00"]],
   // Memorial Day: Mon 2026-05-25; Labor Day: Mon 2026-09-07
   ["Wed 05-27: Tue26, [Mon25 Memorial Day], Fri22, Thu21 -> D=Thu 05-21", "2026-05-27T18:00:00-05:00", "2026-05-22T00:00:00-05:00", "2026-05-21T00:00:00-05:00", null, null],
   ["Wed 09-09: Tue08, [Mon07 Labor Day], Fri04, Thu03 -> D=Thu 09-03 (Aug 27 is before D: no alt)", "2026-09-09T18:00:00-05:00", "2026-09-04T00:00:00-05:00", "2026-09-03T00:00:00-05:00", null, null],
   // Other TX state holidays (Mar 2, Apr 21, Aug 27)
   ["Mon 03-02 meeting (on the TX day, not counted anyway): Fri27, Thu26, Wed25 -> D=Wed 02-25; no alt", "2026-03-02T18:00:00-06:00", "2026-02-26T00:00:00-06:00", "2026-02-25T00:00:00-06:00", null, null],
-  ["Tue 03-03: Mon02, Fri27, Thu26 -> D=Thu 02-26; alt [Mon02 TX], Fri27, Thu26, Wed25 -> D'=Wed 02-25", "2026-03-03T18:00:00-06:00", "2026-02-27T00:00:00-06:00", "2026-02-26T00:00:00-06:00", "2026-02-26T00:00:00-06:00", "2026-02-25T00:00:00-06:00"],
-  ["Wed 03-04: Tue03, Mon02, Fri27 -> D=Fri 02-27; alt Tue03, [Mon02 TX], Fri27, Thu26 -> D'=Thu 02-26", "2026-03-04T18:00:00-06:00", "2026-02-28T00:00:00-06:00", "2026-02-27T00:00:00-06:00", "2026-02-27T00:00:00-06:00", "2026-02-26T00:00:00-06:00"],
-  ["Thu 04-23: Wed22, Tue21, Mon20 -> D=Mon 04-20; alt Wed22, [Tue21 TX], Mon20, Fri17 -> D'=Fri 04-17", "2026-04-23T18:00:00-05:00", "2026-04-21T00:00:00-05:00", "2026-04-20T00:00:00-05:00", "2026-04-18T00:00:00-05:00", "2026-04-17T00:00:00-05:00"],
-  ["Mon 08-31: Fri28, Thu27, Wed26 -> D=Wed 08-26; alt Fri28, [Thu27 TX], Wed26, Tue25 -> D'=Tue 08-25", "2026-08-31T18:00:00-05:00", "2026-08-27T00:00:00-05:00", "2026-08-26T00:00:00-05:00", "2026-08-26T00:00:00-05:00", "2026-08-25T00:00:00-05:00"],
+  ["Tue 03-03: Mon02, Fri27, Thu26 -> D=Thu 02-26; alt [Mon02 TX], Fri27, Thu26, Wed25 -> D'=Wed 02-25", "2026-03-03T18:00:00-06:00", "2026-02-27T00:00:00-06:00", "2026-02-26T00:00:00-06:00", ["2026-02-26T00:00:00-06:00", "2026-02-25T00:00:00-06:00"], null],
+  ["Wed 03-04: Tue03, Mon02, Fri27 -> D=Fri 02-27; alt Tue03, [Mon02 TX], Fri27, Thu26 -> D'=Thu 02-26", "2026-03-04T18:00:00-06:00", "2026-02-28T00:00:00-06:00", "2026-02-27T00:00:00-06:00", ["2026-02-27T00:00:00-06:00", "2026-02-26T00:00:00-06:00"], null],
+  ["Thu 04-23: Wed22, Tue21, Mon20 -> D=Mon 04-20; alt Wed22, [Tue21 TX], Mon20, Fri17 -> D'=Fri 04-17", "2026-04-23T18:00:00-05:00", "2026-04-21T00:00:00-05:00", "2026-04-20T00:00:00-05:00", ["2026-04-18T00:00:00-05:00", "2026-04-17T00:00:00-05:00"], null],
+  ["Mon 08-31: Fri28, Thu27, Wed26 -> D=Wed 08-26; alt Fri28, [Thu27 TX], Wed26, Tue25 -> D'=Tue 08-25", "2026-08-31T18:00:00-05:00", "2026-08-27T00:00:00-05:00", "2026-08-26T00:00:00-05:00", ["2026-08-26T00:00:00-05:00", "2026-08-25T00:00:00-05:00"], null],
 ];
 
 const BASE_LABELS = [
@@ -121,50 +145,98 @@ const BASE_LABELS = [
 ];
 const ALT_SUFFIX = ", also not counting unconfirmed TX state/county holidays";
 
+const FEWER_SUFFIX = ", counting days that may not be TX holidays";
+
+/**
+ * Window rule from spec 6.1 (applied to the hand-computed deadlines above, so
+ * the expected verdict per reading is derived from the statute arithmetic, not
+ * from engine output).
+ */
+const windowVerdict = (firstSeen: string, absent: string, deadline: string) =>
+  Date.parse(firstSeen) <= Date.parse(deadline) ? M : absent && Date.parse(absent) >= Date.parse(deadline) ? P : "cant_tell";
+const expectedVerdicts = (c: DeadlineCase, firstSeen: string, absent: string) =>
+  [c[2], c[3], ...(c[4] ?? []), ...(c[5] ?? [])].map((dl) => windowVerdict(firstSeen, absent, dl));
+const combined = (v: string[]) => (new Set(v).size === 1 ? v[0] : "cant_tell");
+
 describe("TX 551.043(a): deadline readings (3 business days)", () => {
-  it.each(deadlineCases)("%s", (_label, start, lenient, strict, altLenient, altStrict) => {
+  it.each(deadlineCases)("%s", (_label, start, lenient, strict, more, fewer) => {
     // Posted 1s before the earliest hand-computed deadline -> meets under every reading.
-    const earliest = altStrict ?? strict;
+    const earliest = more ? more[1] : strict;
     const r = run(start, shift(earliest, -1000), shift(earliest, -3_600_000));
     const d = details(r);
     const expected = [
-      { label: BASE_LABELS[0], deadline: iso(lenient), verdict: "meets_the_rule" },
-      { label: BASE_LABELS[1], deadline: iso(strict), verdict: "meets_the_rule" },
+      { label: BASE_LABELS[0], deadline: iso(lenient), verdict: M },
+      { label: BASE_LABELS[1], deadline: iso(strict), verdict: M },
     ];
-    if (altLenient && altStrict) {
+    if (more) {
       expected.push(
-        { label: BASE_LABELS[0] + ALT_SUFFIX, deadline: iso(altLenient), verdict: "meets_the_rule" },
-        { label: BASE_LABELS[1] + ALT_SUFFIX, deadline: iso(altStrict), verdict: "meets_the_rule" },
+        { label: BASE_LABELS[0] + ALT_SUFFIX, deadline: iso(more[0]), verdict: M },
+        { label: BASE_LABELS[1] + ALT_SUFFIX, deadline: iso(more[1]), verdict: M },
+      );
+    }
+    if (fewer) {
+      expected.push(
+        { label: BASE_LABELS[0] + FEWER_SUFFIX, deadline: iso(fewer[0]), verdict: M },
+        { label: BASE_LABELS[1] + FEWER_SUFFIX, deadline: iso(fewer[1]), verdict: M },
       );
     }
     expect(d.readings).toEqual(expected);
-    expect(r.result).toBe("meets_the_rule");
+    expect(r.result).toBe(M);
   });
 
-  it.each(deadlineCases)("%s -- posted during D (noon) -> cant_tell (readings disagree)", (_label, start, _lenient, strict, altLenient) => {
+  it.each(deadlineCases)("%s -- posted during D (noon) -> cant_tell (readings disagree)", (...c) => {
     // D is never a Sunday, so no DST change falls inside it: noon = start of D + 12h.
-    // Alt deadlines (when present) are at or before the start of D, and absent (11:00 on D) is after them.
-    const r = run(start, shift(strict, 12 * 3_600_000), shift(strict, 11 * 3_600_000));
-    const d = details(r);
-    const expected = ["meets_the_rule", "possible_issue"];
-    if (altLenient) expected.push("possible_issue", "possible_issue");
-    expect(d.readings.map((x: any) => x.verdict)).toEqual(expected);
+    // more deadlines are at or before the start of D -> possible; fewer deadlines are at or after the end of D -> meets.
+    const [, start, , strict, more, fewer] = c;
+    const fs = shift(strict, 12 * 3_600_000);
+    const ab = shift(strict, 11 * 3_600_000);
+    const r = run(start, fs, ab);
+    const expected = [M, P, ...(more ? [P, P] : []), ...(fewer ? [M, M] : [])];
+    expect(expectedVerdicts(c, fs, ab)).toEqual(expected); // sanity of the hand data
+    expect(details(r).readings.map((x: any) => x.verdict)).toEqual(expected);
     expect(r.result).toBe("cant_tell");
   });
 
-  it.each(deadlineCases)("%s -- first seen after lenient deadline, absent at it -> possible_issue", (_label, start, lenient, _strict, altLenient) => {
-    const r = run(start, shift(lenient, 1000), iso(lenient));
-    expect(details(r).readings.map((x: any) => x.verdict)).toEqual(Array(altLenient ? 4 : 2).fill("possible_issue"));
-    expect(r.result).toBe("possible_issue");
+  it.each(deadlineCases)("%s -- first seen 1s after lenient deadline, absent at it", (...c) => {
+    // Base and more readings -> possible_issue. Fewer readings: lenient (end of D'') meets;
+    // strict (start of D'') meets when D'' starts after D+1, else possible (D'' = D+1).
+    const [, start, lenient, , more, fewer] = c;
+    const fs = shift(lenient, 1000);
+    const r = run(start, fs, iso(lenient));
+    const expected = expectedVerdicts(c, fs, iso(lenient));
+    expect(expected.slice(0, more ? 4 : 2)).toEqual(Array(more ? 4 : 2).fill(P));
+    if (fewer) expect(expected[expected.length - 2]).toBe(M);
+    expect(details(r).readings.map((x: any) => x.verdict)).toEqual(expected);
+    expect(r.result).toBe(combined(expected));
+    expect(r.result).toBe(fewer ? "cant_tell" : P);
   });
 
   it.each(deadlineCases.filter((c) => c[4] !== null))(
-    "%s -- posted on D' (alt day, noon) with absent 11:00 -> cant_tell",
-    (_label, start, _lenient, _strict, _altLenient, altStrict) => {
-      // Before both base deadlines (D' < D) -> base readings meet; alt lenient (end of D') meets; alt strict (start of D') -> possible.
-      const r = run(start, shift(altStrict!, 12 * 3_600_000), shift(altStrict!, 11 * 3_600_000));
-      expect(details(r).readings.map((x: any) => x.verdict)).toEqual(["meets_the_rule", "meets_the_rule", "meets_the_rule", "possible_issue"]);
+    "%s -- posted on D' (more-excluded day, noon) with absent 11:00 -> cant_tell",
+    (_label, start, _lenient, _strict, more) => {
+      // Before both base deadlines (D' < D) -> base readings meet; more lenient (end of D') meets; more strict (start of D') -> possible.
+      const r = run(start, shift(more![1], 12 * 3_600_000), shift(more![1], 11 * 3_600_000));
+      expect(details(r).readings.map((x: any) => x.verdict)).toEqual([M, M, M, P]);
       expect(r.result).toBe("cant_tell");
+    },
+  );
+
+  it.each(deadlineCases.filter((c) => c[5] !== null))(
+    "%s -- posted on D'' (fewer-excluded day, noon) with absent 11:00 -> cant_tell",
+    (_label, start, _lenient, _strict, _more, fewer) => {
+      // After both base deadlines (D'' > D) -> base possible; fewer lenient (end of D'') meets; fewer strict (start of D'') possible.
+      const r = run(start, shift(fewer![1], 12 * 3_600_000), shift(fewer![1], 11 * 3_600_000));
+      expect(details(r).readings.map((x: any) => x.verdict)).toEqual([P, P, M, P]);
+      expect(r.result).toBe("cant_tell");
+    },
+  );
+
+  it.each(deadlineCases.filter((c) => c[5] !== null))(
+    "%s -- first seen 1s after the fewer lenient deadline, absent at it -> possible_issue",
+    (_label, start, _lenient, _strict, _more, fewer) => {
+      const r = run(start, shift(fewer![0], 1000), iso(fewer![0]));
+      expect(details(r).readings.map((x: any) => x.verdict)).toEqual([P, P, P, P]);
+      expect(r.result).toBe(P);
     },
   );
 });
@@ -212,11 +284,11 @@ describe("TX 551.043(a): verdicts for Mon 2026-03-16 18:00 CDT", () => {
 // 3. Holiday-week verdicts.
 //    Thanksgiving: Mon 11-30 meeting. L=11-25, S=11-24, AL=11-24, AS=11-23 (00:00 CST).
 //    Christmas:    Mon 12-28 meeting. L=12-23, S=12-22, AL=12-22, AS=12-21 (00:00 CST).
-//    July 4:       Tue 07-07 meeting, D=Wed 07-01, no TX day in span (2 readings).
+//    July 4:       Tue 07-07 meeting. L=07-02, S=07-01, FL=07-03, FS=07-02 (00:00 CDT);
+//                  Fri 07-03 (observed) may be a TX business day -> fewer pair.
+//    Columbus:     Thu 10-15 meeting. L=10-10, S=10-09, FL=10-13, FS=10-12 (00:00 CDT).
 //    [case, meeting, firstSeen, absent, per-reading verdicts, result]
 // ---------------------------------------------------------------------------
-const M = "meets_the_rule";
-const P = "possible_issue";
 const holidayVerdicts: [string, string, string, string, string[], string][] = [
   ["Thanksgiving: posted Fri 11-20", "2026-11-30T18:00:00-06:00", "2026-11-20T10:00:00-06:00", "2026-11-20T09:00:00-06:00", [M, M, M, M], M],
   ["Thanksgiving: posted Mon 11-23 (D') -> depends on Fri 11-27", "2026-11-30T18:00:00-06:00", "2026-11-23T10:00:00-06:00", "2026-11-23T09:00:00-06:00", [M, M, M, P], "cant_tell"],
@@ -227,8 +299,14 @@ const holidayVerdicts: [string, string, string, string, string[], string][] = [
   ["Christmas: posted Mon 12-21 (D') -> depends on Dec 24", "2026-12-28T18:00:00-06:00", "2026-12-21T16:00:00-06:00", "2026-12-21T15:00:00-06:00", [M, M, M, P], "cant_tell"],
   ["Christmas: posted Tue 12-22 (D)", "2026-12-28T18:00:00-06:00", "2026-12-22T16:00:00-06:00", "2026-12-22T15:00:00-06:00", [M, P, P, P], "cant_tell"],
   ["Christmas: posted Wed 12-23", "2026-12-28T18:00:00-06:00", "2026-12-23T08:00:00-06:00", "2026-12-23T07:00:00-06:00", [P, P, P, P], P],
-  ["July 4 observed: Tue 07-07 meeting posted Wed 07-01 (D)", "2026-07-07T18:00:00-05:00", "2026-07-01T09:00:00-05:00", "2026-07-01T08:00:00-05:00", [M, P], "cant_tell"],
-  ["July 4 observed: Tue 07-07 meeting posted Thu 07-02", "2026-07-07T18:00:00-05:00", "2026-07-02T09:00:00-05:00", "2026-07-02T08:00:00-05:00", [P, P], P],
+  ["July 4 observed: Tue 07-07 meeting posted Tue 06-30", "2026-07-07T18:00:00-05:00", "2026-06-30T09:00:00-05:00", "2026-06-30T08:00:00-05:00", [M, M, M, M], M],
+  ["July 4 observed: Tue 07-07 meeting posted Wed 07-01 (D)", "2026-07-07T18:00:00-05:00", "2026-07-01T09:00:00-05:00", "2026-07-01T08:00:00-05:00", [M, P, M, M], "cant_tell"],
+  ["July 4 observed: Tue 07-07 meeting posted Thu 07-02 (D'') -> depends on Fri 07-03", "2026-07-07T18:00:00-05:00", "2026-07-02T09:00:00-05:00", "2026-07-02T08:00:00-05:00", [P, P, M, P], "cant_tell"],
+  ["July 4 observed: Tue 07-07 meeting posted Fri 07-03", "2026-07-07T18:00:00-05:00", "2026-07-03T09:00:00-05:00", "2026-07-03T08:00:00-05:00", [P, P, P, P], P],
+  ["Columbus: Thu 10-15 meeting posted Thu 10-08", "2026-10-15T18:00:00-05:00", "2026-10-08T10:00:00-05:00", "2026-10-08T09:00:00-05:00", [M, M, M, M], M],
+  ["Columbus: Thu 10-15 meeting posted Fri 10-09 (D)", "2026-10-15T18:00:00-05:00", "2026-10-09T10:00:00-05:00", "2026-10-09T09:00:00-05:00", [M, P, M, M], "cant_tell"],
+  ["Columbus: Thu 10-15 meeting posted Mon 10-12 (D'') -> depends on Columbus Day", "2026-10-15T18:00:00-05:00", "2026-10-12T10:00:00-05:00", "2026-10-12T09:00:00-05:00", [P, P, M, P], "cant_tell"],
+  ["Columbus: Thu 10-15 meeting posted Tue 10-13", "2026-10-15T18:00:00-05:00", "2026-10-13T10:00:00-05:00", "2026-10-13T09:00:00-05:00", [P, P, P, P], P],
 ];
 
 describe("TX 551.043(a): holiday weeks", () => {
@@ -316,6 +394,18 @@ describe("TX details", () => {
     ]);
     expect(r.result).toBe("cant_tell");
     expect(details(r).reason).toMatch(/more than one way/);
+  });
+
+  it("Columbus week Thu 10-15 (posted Mon 10-12 10:00): four readings, fewer pair after base", () => {
+    const r = run("2026-10-15T18:00:00-05:00", "2026-10-12T10:00:00-05:00", "2026-10-12T09:00:00-05:00");
+    expect(details(r).readings).toEqual([
+      { label: BASE_LABELS[0], deadline: "2026-10-10T05:00:00.000Z", verdict: P },
+      { label: BASE_LABELS[1], deadline: "2026-10-09T05:00:00.000Z", verdict: P },
+      { label: BASE_LABELS[0] + FEWER_SUFFIX, deadline: "2026-10-13T05:00:00.000Z", verdict: M },
+      { label: BASE_LABELS[1] + FEWER_SUFFIX, deadline: "2026-10-12T05:00:00.000Z", verdict: P },
+    ]);
+    expect(r.result).toBe("cant_tell");
+    expect(details(r).downgradedFrom).toBeUndefined();
   });
 
   it("inconsistent record (absent after first seen) -> cant_tell, no readings", () => {

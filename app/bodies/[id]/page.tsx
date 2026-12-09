@@ -1,8 +1,9 @@
+import * as React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSeededRepo } from "@/data/seed";
 import { MeetingBadges } from "@/components/MeetingBadges";
-import { checksForMeeting, publicFlagsForMeeting } from "@/components/lookup";
+import { checksForMeeting, publicFlagsForMeeting, underReviewCheckIds } from "@/components/lookup";
 import { formatDateTime, MEETING_TYPE_WORDS, STATE_NAMES } from "@/components/format";
 import type { Body, Meeting } from "@/types";
 import type { Repo } from "@/data/repoTypes";
@@ -21,7 +22,7 @@ function MeetingList({ repo, body, meetings }: { repo: Repo; body: Body; meeting
               <Link href={`/meetings/${encodeURIComponent(m.id)}`}>{formatDateTime(m.start, body.timeZone)}</Link>
             </h3>
             <p className="muted">{MEETING_TYPE_WORDS[m.meetingType] ?? "Meeting"}</p>
-            <MeetingBadges byKind={byKind} reviewedCheckIds={new Set(flags.map((f) => f.checkId))} />
+            <MeetingBadges byKind={byKind} underReviewCheckIds={underReviewCheckIds(repo, m)} />
             {flags.length > 0 ? (
               <p>
                 {flags.map((f) => (
@@ -83,6 +84,8 @@ export default function BodyPage({ params }: { params: { id: string } }) {
           <dd>The evidence suggests a rule may not have been met. A person has reviewed it, and the body may reply.</dd>
           <dt>Can&apos;t tell</dt>
           <dd>Data is missing, or the rule can be read more than one way.</dd>
+          <dt>Under review</dt>
+          <dd>Not a result. NoticeCheck found something that two volunteers must review before any result is shown.</dd>
         </dl>
       </section>
     </>

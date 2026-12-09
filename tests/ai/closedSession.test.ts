@@ -22,6 +22,37 @@ const answer = (quote: string, verdict: string, matchedPurpose: string | null = 
 });
 
 describe("matchPurposes", () => {
+  it("W9-7: only isClosedSession === true items are processed; unflagged items give []", async () => {
+    const { caller, fn } = fakeCaller(ok({ items: [] }));
+    expect(await matchPurposes([{ id: "x", text: "Approve minutes." }], pack, { caller })).toEqual([]);
+    expect(await matchPurposes([{ id: "y", text: "Executive session." }], pack, { caller })).toEqual([]);
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  it("W9-9: matchedPurpose 'a violation' fails the schema, is retried, ends cant_tell", async () => {
+    const bad = answer(items[0]!.text, "matches", "a violation");
+    const { caller, fn } = fakeCaller(ok({ items: [bad] }));
+    const v = await matchPurposes(items, pack, { caller });
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(v[0]).toMatchObject({ verdict: "cant_tell", matchedPurpose: null });
+  });
+
+  it("W9-9: matchedPurpose null still passes the schema", async () => {
+    const { caller, fn } = fakeCaller(ok({ items: [answer(items[0]!.text, "cant_tell", null)] }));
+    const v = await matchPurposes(items, pack, { caller });
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(v[0]).toMatchObject({ verdict: "cant_tell", matchedPurpose: null, reason: "Model says so." });
+  });
+
+  it("W9-2: banned wording in a reason twice -> 2 calls and cant_tell", async () => {
+    const bad = { ...answer(items[0]!.text, "matches", "pending litigation"), reason: "Meeting without it would be illegal." };
+    const { caller, fn } = fakeCaller(ok({ items: [bad] }));
+    const v = await matchPurposes(items, pack, { caller });
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(v[0]!.verdict).toBe("cant_tell");
+    expect(v[1]!.verdict).toBe("no_reason_stated");
+  });
+
   it("no-reason item is flagged even when the model says it matches", async () => {
     const { caller } = fakeCaller(
       ok({ items: [answer(items[0]!.text, "matches", "pending litigation"), answer("Executive session.", "matches", "personnel")] }),

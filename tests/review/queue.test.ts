@@ -149,6 +149,9 @@ describe("checkFlagWording", () => {
     "Two VIOLATIONS were found",
     "Posted illegally late",
     "\uff36\uff29\uff2f\uff2c\uff21\uff34\uff29\uff2f\uff2e", // full-width VIOLATION, folded by NFKC
+    "The nonviolations register was posted.", // substring match (WORD-1): containing a banned word is enough
+    "Several illegalities were alleged",
+    "Illegals",
   ];
   it.each(evasions)("catches whitespace/case/width variant %j", (t) => {
     expect(checkFlagWording(t)).toHaveLength(1);
@@ -162,8 +165,10 @@ describe("checkFlagWording", () => {
     expect(r.listReviewsForFlag("w")).toHaveLength(0);
   });
 
-  it("does not flag words that merely contain a banned stem", () =>
-    expect(checkFlagWording("Possible issue: the nonviolations register was posted.")).toEqual([]));
+  it.each(["The agenda violates nothing", "Possible issue: illegible scan of the agenda"])(
+    "allows %j (no banned word as a substring)",
+    (t) => expect(checkFlagWording(t)).toEqual([]),
+  );
 
   it("rejects whitespace-only text including NBSP", () =>
     expect(checkFlagWording("\u00a0\n\t ")).toEqual(["Flag text must not be empty."]));

@@ -91,3 +91,16 @@ export function Badge({ label, result, detail }: BadgeProps) {
 }
 
 export default Badge;
+
+/**
+ * Neutral "Under review" marker. Not a result: it has no result icon and no
+ * result color, so the four result badges stay reserved for published results.
+ */
+export function UnderReviewTag({ label }: { label?: string }) {
+  return (
+    <span className="tag" data-under-review="">
+      {label ? <span className="badge-label">{label}:</span> : null}
+      <span className="tag-word">Under review</span>
+    </span>
+  );
+}

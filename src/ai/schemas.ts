@@ -86,7 +86,7 @@ export const clarityResponseJsonSchema = {
 export const purposeAnswerSchema = z
   .object({
     quote: z.string().min(1),
-    matchedPurpose: z.string().min(1).nullable(),
+    matchedPurpose: z.string().min(1).refine(noBannedWords, BANNED_MSG).nullable(),
     citationPresent: z.boolean(),
     verdict: z.enum(["matches", "no_reason_stated", "cant_tell"]),
     reason,

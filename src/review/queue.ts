@@ -14,30 +14,16 @@
 import type { Repo } from "@/data/repoTypes";
 import type { Flag, Review } from "@/types";
 import { ReviewError, type Decision, type User } from "@/review/types";
-
-/** Banned wording (spec 5.2), matched on normalised text with word boundaries. */
-const BANNED: ReadonlyArray<{ label: string; pattern: RegExp }> = [
-  { label: "violation", pattern: /\bviolations?\b/ },
-  { label: "illegal", pattern: /\billegal(?:ly|ity)?\b/ },
-  { label: "broke the law", pattern: /\bbroke the law\b/ },
-];
+import { checkWording, normaliseForWordingCheck } from "@/text/wording";
 
 /**
- * NFKC (folds full-width and other compatibility forms), every run of
- * whitespace -- including newlines, tabs, NBSP and other Unicode spaces -- to
- * one space, then lowercase. So "broke\u00a0 the\nlaw" matches "broke the law".
+ * Returns wording problems for public flag text (spec 5.2). Empty array = OK.
+ * Banned words come from the shared check in src/text/wording.ts; a flag
+ * additionally must not be empty (after the same whitespace normalisation).
  */
-function normaliseForWordingCheck(text: string): string {
-  return text.normalize("NFKC").replace(/\s+/gu, " ").trim().toLowerCase();
-}
-
-/** Returns wording problems for public flag text (spec 5.2). Empty array = OK. */
 export function checkFlagWording(text: string): string[] {
-  const normalised = normaliseForWordingCheck(text ?? "");
-  if (!normalised) return ["Flag text must not be empty."];
-  return BANNED.filter((b) => b.pattern.test(normalised)).map(
-    (b) => `Flag text must not use the words "${b.label}" (spec 5.2).`,
-  );
+  if (!normaliseForWordingCheck(text ?? "")) return ["Flag text must not be empty."];
+  return checkWording(text);
 }
 
 /**

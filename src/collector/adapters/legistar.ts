@@ -5,7 +5,7 @@
  * maps each event to a MeetingRecord. Politeness (rate limit, robots, retries,
  * caching; spec 9.4) is NOT done here: callers MUST pass a polite fetch in `opts.fetch`
  * (there is deliberately no default, so a forgotten fetch cannot bypass politeness).
- * The client token never appears in thrown errors or warnings (see redactUrl).
+ * The client token never appears in thrown errors or warnings (see redactUrl in @/collector/http).
  *
  * Times: Legistar gives EventDate as a local midnight ("2026-03-16T00:00:00")
  * and EventTime as a local clock string ("7:00 PM"). Both are wall-clock in the
@@ -16,16 +16,13 @@ import { z } from "zod";
 import type { FetchLike, MeetingRecord } from "@/collector/types";
 import type { MeetingType } from "@/types";
 import { toInstant, toWall } from "@/rules/wallclock";
+import { redactUrl } from "@/collector/http";
 
 export const LEGISTAR_BASE = "https://webapi.legistar.com/v1";
 export const LEGISTAR_MAX_TOP = 1000;
 /** Hard cap on pages per call; a server that ignores $skip would otherwise loop forever. */
 export const LEGISTAR_MAX_PAGES = 50;
 
-/** Replaces the value of any `token=` query parameter with REDACTED. */
-export function redactUrl(url: string): string {
-  return url.replace(/([?&]token=)[^&#]*/gi, "$1REDACTED");
-}
 
 /** Redacts URL tokens plus any raw or URL-encoded occurrence of `token` in free text (e.g. a fetch error message). */
 function redactText(text: string, token?: string): string {

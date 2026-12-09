@@ -1,10 +1,11 @@
+import * as React from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getSeededRepo } from "@/data/seed";
-import { Badge } from "@/components/Badge";
+import { Badge, UnderReviewTag } from "@/components/Badge";
 import { MeetingBadges } from "@/components/MeetingBadges";
-import { checksForMeeting, publicFlagsForMeeting } from "@/components/lookup";
-import { formatDateTime, MEETING_TYPE_WORDS } from "@/components/format";
+import { checksForMeeting, publicFlagsForMeeting, underReviewCheckIds } from "@/components/lookup";
+import { formatDateTime, MEETING_TYPE_WORDS, readingWords } from "@/components/format";
 
 export const dynamic = "force-dynamic";
 
@@ -25,9 +26,10 @@ export default function MeetingPage({ params }: { params: { id: string } }) {
   const { firstNotice, byKind } = checksForMeeting(repo, meeting);
   const notices = repo.listNoticesForMeeting(meeting.id);
   const flags = publicFlagsForMeeting(repo, meeting);
-  const reviewed = new Set(flags.map((f) => f.checkId));
+  const underReview = underReviewCheckIds(repo, meeting);
   const timing = byKind.timing;
-  const timingAwaitingReview = timing?.result === "possible_issue" && !reviewed.has(timing.id);
+  // Under review: no result, no reason and no deadline readings until two volunteers approve.
+  const timingAwaitingReview = timing !== undefined && underReview.has(timing.id);
 
   const details = (timing?.details ?? {}) as {
     readings?: Array<{ label?: string; deadline?: string }>;
@@ -40,9 +42,10 @@ export default function MeetingPage({ params }: { params: { id: string } }) {
     rows.push({ at: firstNotice.lastSeenAbsent, label: "Last seen absent", note: "The last check when the agenda was not online yet." });
     rows.push({ at: firstNotice.firstSeen, label: "First seen", note: "The first check when the agenda was online." });
   }
-  for (const r of details.readings ?? []) {
-    rows.push({ at: r.deadline ?? null, label: "Posting deadline", note: r.label });
-  }
+  const readings = timingAwaitingReview ? [] : (details.readings ?? []);
+  readings.forEach((r, i) => {
+    rows.push({ at: r.deadline ?? null, label: readingWords(i, readings.length) });
+  });
   rows.push({ at: meeting.start, label: "Meeting starts" });
   rows.sort((a, b) => (a.at ? new Date(a.at).getTime() : 0) - (b.at ? new Date(b.at).getTime() : 0));
 
@@ -55,7 +58,7 @@ export default function MeetingPage({ params }: { params: { id: string } }) {
         {body.name}: {MEETING_TYPE_WORDS[meeting.meetingType] ?? "Meeting"}
       </h1>
       <p>{formatDateTime(meeting.start, tz)}</p>
-      <MeetingBadges byKind={byKind} reviewedCheckIds={reviewed} />
+      <MeetingBadges byKind={byKind} underReviewCheckIds={underReview} />
 
       {flags.length > 0 ? (
         <section className="card" aria-labelledby="flags-heading">
@@ -81,9 +84,14 @@ export default function MeetingPage({ params }: { params: { id: string } }) {
             </li>
           ))}
         </ol>
+        {readings.length > 1 ? (
+          <p>This rule can be counted more than one way, so each reading of the deadline is shown.</p>
+        ) : null}
         {timing && !timingAwaitingReview && details.reason ? <p>{details.reason}</p> : null}
         {timingAwaitingReview ? (
-          <p>Under review: two volunteers must review the timing result before it is shown.</p>
+          <p>
+            <UnderReviewTag label="Timing" /> Two volunteers must review this before a result or the deadline is shown.
+          </p>
         ) : null}
         {timing ? (
           <p className="muted">
@@ -126,11 +134,12 @@ export default function MeetingPage({ params }: { params: { id: string } }) {
                   ) : null}
                 </p>
                 <p>
-                  <Badge
-                    label={it.isClosedSession ? "Closed session" : "Clarity"}
-                    result={byKind[it.isClosedSession ? "closed_session" : "clarity"]?.result ?? "cant_tell"}
-                    detail={byKind[it.isClosedSession ? "closed_session" : "clarity"] ? undefined : "AI reader not configured"}
-                  />
+                  {(() => {
+                    const label = it.isClosedSession ? "Closed session" : "Clarity";
+                    const c = byKind[it.isClosedSession ? "closed_session" : "clarity"];
+                    if (c && underReview.has(c.id)) return <UnderReviewTag label={label} />;
+                    return <Badge label={label} result={c?.result ?? "cant_tell"} detail={c ? undefined : "AI reader not configured"} />;
+                  })()}
                 </p>
               </li>
             ))}

@@ -32,14 +32,24 @@ The calendar is computed in code (no table yet) and holds:
      Saturday.
    - Year boundary: New Year's Day on a Saturday is observed on Dec 31 of the year
      before (federal rule), so each year's lookup also loads the next year's list.
-4. **Uncertain holidays are modeled as alternative readings, not as certain
-   exclusions.** The orchestrator is adding these now:
-   - TX: the state holidays in Gov't Code 662.003.
-   - MA: the Suffolk County holidays, Evacuation Day (March 17) and Bunker Hill Day
-     (June 17), which are legal holidays only in Suffolk County.
-   The engine computes the deadline both with and without these days excluded. If the
-   readings agree, that answer stands; if they disagree, the result is Can't tell.
-   The certain list (items 1-3) is always excluded.
+4. **Days whose status is unconfirmed are modeled as alternative readings, not as
+   certain exclusions.** There are two kinds, both in `src/rules/holidays.ts`:
+   - (a) **Uncertain holidays** (`uncertainHolidays`): days that may be holidays.
+     TX: the state holidays in Gov't Code 662.003(b) (Confederate Heroes Day, Texas
+     Independence Day, San Jacinto Day, LBJ Day, the Friday after Thanksgiving,
+     Dec 24, Dec 26). MA: the Suffolk County holidays, Evacuation Day (March 17) and
+     Bunker Hill Day (June 17). The engine recounts with these days excluded.
+   - (b) **Uncertain non-holidays** (`uncertainNonHolidays`, from rules overseer
+     finding P5): days excluded by default that may be ordinary TX business days.
+     Columbus Day, which is not in 662.003(a)'s list, and the weekend-shifted
+     observed dates (the Friday before a Saturday holiday, the Monday after a Sunday
+     holiday), because whether Texas shifts them is unconfirmed. The engine recounts
+     counting these as business days.
+   `computeDeadline` in `src/rules/deadline.ts` runs the base count (certain list
+   only) and the recount for each kind, and adds the extra readings only when they
+   change a deadline. `checkTiming` returns Can't tell when readings disagree, so an
+   extra reading can only turn a result into Can't tell; it can never create a new
+   Possible issue. The certain list (items 1-3) is always excluded.
 
 ## Rationale
 
@@ -50,8 +60,9 @@ The calendar is computed in code (no table yet) and holds:
   662.003 (for example Texas Independence Day, San Jacinto Day, Emancipation Day,
   LBJ's birthday, the Friday after Thanksgiving, Dec 24 and 26) is not settled, and
   some are "optional" holidays. Treating them as certain exclusions would be a guess.
-  Texas already returns Can't tell when the two posting-day readings disagree; the
-  holiday question is handled the same way.
+  The reverse is also unconfirmed: whether Columbus Day and weekend-shifted observed
+  dates stop a Texas business day. Texas already returns Can't tell when the two
+  posting-day readings disagree; both holiday questions are handled the same way.
 - MA: Evacuation Day and Bunker Hill Day apply only to Suffolk County bodies, and the
   engine does not yet know a body's county reliably, so they are also alternative
   readings.
@@ -59,18 +70,19 @@ The calendar is computed in code (no table yet) and holds:
 
 ## Known risk
 
-Before the alternative readings land, a TX or MA meeting whose notice period crosses
-one of these holidays gets a deadline one day too late if the holiday should be
-excluded. A later deadline is more lenient, so the gap can turn a correct Can't tell
-into Meets the rule, or a correct Possible issue into Can't tell. It never creates a
-false Possible issue. With the alternative readings in place, those cases return
-Can't tell instead. Tests should cover each holiday so this behavior stays visible.
+TX and MA meetings whose notice period crosses an uncertain day get more Can't tell
+results than a settled calendar would give. That is the intended cost: the engine does
+not pick the reading that produces (or avoids) a flag. Holidays outside both lists
+(for example a new state holiday) are still missed until added; a missed holiday makes
+the deadline more lenient, so it can turn a correct Can't tell into Meets the rule,
+but never creates a false Possible issue. Tests should cover each listed day so this
+behavior stays visible.
 
 ## What would change it
 
 - A Texas AG opinion, handbook passage or court ruling on what "business day" means
-  in 551.043: move the confirmed Texas holidays (and their observance rule) from
-  alternative readings to certain exclusions in `holidays.ts`, with tests per holiday.
+  in 551.043: move each confirmed Texas day out of `uncertainHolidays` or
+  `uncertainNonHolidays` into the certain list (or drop it), with tests per day.
 - Reliable county data for MA bodies: exclude Evacuation Day and Bunker Hill Day as
   certain for Suffolk County bodies and drop them for all others.
 - A new pilot state with a holiday exclusion: add that state's statutory list.

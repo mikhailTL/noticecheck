@@ -8,7 +8,7 @@ import * as React from "react";
 import type { CheckResult, Notice } from "@/types";
 import { PHYSICAL_POSTING_NOTE } from "@/rules/evaluate";
 import { Badge } from "./Badge";
-import { formatDate, formatDateTime, formatHours } from "./format";
+import { formatDate, formatDateTime, formatHours, readingWords } from "./format";
 
 export const EVIDENCE_FIELDS = [
   "rule",
@@ -96,7 +96,7 @@ export function EvidenceCard({ check, notice, snapshots, timeZone, aiNote }: Evi
             <ul>
               {readings.map((r, i) => (
                 <li key={i}>
-                  Deadline{r.label ? ` (${r.label})` : ""}: {formatDateTime(r.deadline, timeZone)}
+                  {readingWords(i, readings.length)}: {formatDateTime(r.deadline, timeZone)}
                 </li>
               ))}
             </ul>
@@ -157,7 +157,13 @@ export function EvidenceCard({ check, notice, snapshots, timeZone, aiNote }: Evi
 
         <dt>AI note</dt>
         <dd data-field="ai-note">
-          {aiNote ? <blockquote>{aiNote}</blockquote> : "No AI note: AI was not used for this check."}
+          {aiNote ? (
+            <blockquote>{aiNote}</blockquote>
+          ) : check.kind === "timing" ? (
+            "No AI note: AI was not used for this check."
+          ) : (
+            "No AI note: the AI reader gave no note for this check."
+          )}
         </dd>
 
         <dt>Confidence</dt>

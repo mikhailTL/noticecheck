@@ -1,3 +1,4 @@
+import * as React from "react";
 import Link from "next/link";
 
 export const metadata = { title: "How NoticeCheck works | NoticeCheck" };
@@ -98,7 +99,12 @@ export default function HowItWorksPage() {
           Some rules can be read more than one way (for example, whether the posting day counts toward Texas business
           days). When the readings disagree, the result is Can&apos;t tell.
         </li>
-        <li>Holidays: only US federal holidays are counted for now. State-only holidays are a known gap.</li>
+        <li>
+          Holidays: US federal holidays and Massachusetts Patriots&apos; Day are always counted as holidays. Texas state
+          holidays and Suffolk County days in Massachusetts may be holidays, and in Texas, Columbus Day and holidays moved
+          off a weekend may be business days. When one of these doubtful days changes the deadline, the result is
+          Can&apos;t tell.
+        </li>
         <li>Rules change. Each rule shows the date a person last checked it in the <Link href="/rules">rules library</Link>.</li>
       </ul>
 

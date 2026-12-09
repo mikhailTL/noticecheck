@@ -49,3 +49,33 @@ export const STATE_NAMES: Record<string, string> = {
   MA: "Massachusetts",
   NY: "New York",
 };
+
+/** Joins words as "a, b and c". */
+export function listWords(words: string[]): string {
+  if (words.length <= 1) return words.join("");
+  return `${words.slice(0, -1).join(", ")} and ${words[words.length - 1]}`;
+}
+
+const EXCLUDE_WORDS: Record<string, string> = {
+  saturday: "Saturdays",
+  sunday: "Sundays",
+  legal_holiday: "legal holidays",
+};
+
+/** Plain words for a rule's excluded days, e.g. "Saturdays, Sundays and legal holidays". */
+export function excludeWords(exclude: readonly string[] | undefined): string {
+  return listWords((exclude ?? []).map((e) => EXCLUDE_WORDS[e] ?? e.replace(/_/g, " ")));
+}
+
+/** "1 hour", "48 hours", "3 business days", "1 calendar day". */
+export function amountWords(value: number, unit: "hours" | "business_days" | "calendar_days"): string {
+  const one = value === 1;
+  const word =
+    unit === "hours" ? (one ? "hour" : "hours") : unit === "business_days" ? (one ? "business day" : "business days") : one ? "calendar day" : "calendar days";
+  return `${value} ${word}`;
+}
+
+/** UI-side label for deadline reading i of n (the engine's own labels are not shown). */
+export function readingWords(i: number, n: number): string {
+  return n <= 1 ? "Posting deadline" : `Posting deadline, reading ${i + 1} of ${n}`;
+}

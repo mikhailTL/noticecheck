@@ -2,6 +2,12 @@ import { describe, it, expect } from "vitest";
 import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import RulesPage from "../../app/rules/page";
+import HomePage from "../../app/page";
+import BodyPage from "../../app/bodies/[id]/page";
+import MeetingPage from "../../app/meetings/[id]/page";
+import FlagPage from "../../app/flags/[id]/page";
+import HowItWorksPage from "../../app/how-it-works/page";
+import NotFound from "../../app/not-found";
 import { listRulePacks } from "@/rules/loadPack";
 import { getSeededRepo } from "@/data/seed";
 
@@ -43,4 +49,52 @@ describe("seeded demo repo", () => {
     expect(repo.getFlag("flag-demo-city-2026-12-07")?.status).toBe("draft");
     expect(repo.listPublicFlags().map((f) => f.id)).not.toContain("flag-demo-city-2026-12-07");
   });
+});
+
+const renderPage = (el: React.ReactElement) => visibleText(renderToStaticMarkup(el));
+
+describe("under-review checks stay private (W12-3)", () => {
+  const repo = getSeededRepo();
+  const pages = {
+    "MA Dec 7 meeting page": renderPage(React.createElement(MeetingPage, { params: { id: "ma-2026-12-07-regular" } })),
+    "MA body page": renderPage(React.createElement(BodyPage, { params: { id: "demo-city-council" } })),
+  };
+  for (const [name, text] of Object.entries(pages)) {
+    it(`${name} shows Under review and no result or reason for the draft-flagged check`, () => {
+      expect(repo.getFlag("flag-demo-city-2026-12-07")?.status).toBe("draft");
+      expect(text).toMatch(/under review/i);
+      expect(text).not.toContain("first appeared online after the deadline");
+      expect(text).not.toMatch(/not confirmed as the legal posting place, so this is a Note/);
+      expect(text).not.toMatch(/Timing: Note/);
+    });
+  }
+});
+
+describe("no raw engine or pack text in public pages (W12-4)", () => {
+  const repo = getSeededRepo();
+  const RAW = ["legal_holiday", "hour(s)", "evaluate.ts", "spec section", "docs gaps", "in this run", "1 hours", "myfloridalegal"];
+  const pages: Array<[string, React.ReactElement]> = [
+    ["/", React.createElement(HomePage, {})],
+    ["/?q=demo", React.createElement(HomePage, { searchParams: { q: "demo" } })],
+    ["/rules", React.createElement(RulesPage)],
+    ["/how-it-works", React.createElement(HowItWorksPage)],
+    ["not-found", React.createElement(NotFound)],
+  ];
+  for (const b of repo.listBodies()) {
+    pages.push([`/bodies/${b.id}`, React.createElement(BodyPage, { params: { id: b.id } })]);
+    for (const m of repo.listMeetingsForBody(b.id)) {
+      pages.push([`/meetings/${m.id}`, React.createElement(MeetingPage, { params: { id: m.id } })]);
+    }
+  }
+  for (const f of repo.listPublicFlags()) {
+    pages.push([`/flags/${f.id}`, React.createElement(FlagPage, { params: { id: f.id } })]);
+  }
+
+  for (const [name, el] of pages) {
+    it(`${name}: no raw text or banned words`, () => {
+      const text = renderPage(el);
+      for (const raw of RAW) expect(text, raw).not.toContain(raw);
+      for (const re of BANNED) expect(text).not.toMatch(re);
+    });
+  }
 });

@@ -6,11 +6,11 @@ import {
   classifyMeetingType,
   fetchEvents,
   normalizeUtc,
-  redactUrl,
   LEGISTAR_MAX_PAGES,
   parseEventTime,
   toStartInstant,
 } from "@/collector/adapters/legistar";
+import { redactUrl } from "@/collector/http";
 import type { FetchLike } from "@/collector/types";
 
 const FIX = path.resolve(__dirname, "../../src/data/fixtures/legistar");

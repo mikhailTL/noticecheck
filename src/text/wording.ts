@@ -12,10 +12,12 @@
  * non-empty text must check that themselves).
  */
 
-const BANNED: ReadonlyArray<{ label: string; pattern: RegExp }> = [
-  { label: "violation", pattern: /\bviolations?\b/ },
-  { label: "illegal", pattern: /\billegal(?:ly|ity)?\b/ },
-  { label: "broke the law", pattern: /\bbroke the law\b/ },
+/** Matched as plain substrings of the normalised text (WORD-1), no word
+ * boundaries: "nonviolation" and "illegalities" are rejected too. */
+const BANNED: readonly string[] = [
+  "violation",
+  "illegal",
+  "broke the law",
 ];
 
 export function normaliseForWordingCheck(text: string): string {
@@ -26,7 +28,7 @@ export function normaliseForWordingCheck(text: string): string {
 export function checkWording(text: string): string[] {
   const normalised = normaliseForWordingCheck(text ?? "");
   if (!normalised) return [];
-  return BANNED.filter((b) => b.pattern.test(normalised)).map(
-    (b) => `Text must not use the words "${b.label}" (spec 5.2).`,
+  return BANNED.filter((b) => normalised.includes(b)).map(
+    (b) => `Text must not use the words "${b}" (spec 5.2).`,
   );
 }

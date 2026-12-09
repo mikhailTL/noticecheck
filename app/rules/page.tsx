@@ -1,7 +1,7 @@
 import * as React from "react";
 
 import { listRulePacks } from "@/rules/loadPack";
-import { formatDate, MEETING_TYPE_WORDS, STATE_NAMES } from "@/components/format";
+import { amountWords, excludeWords, formatDate, MEETING_TYPE_WORDS, STATE_NAMES } from "@/components/format";
 import type { TimingRule } from "@/types";
 
 export const metadata = { title: "Rules library | NoticeCheck" };
@@ -26,10 +26,7 @@ function timingSummary(r: TimingRule): string {
     return "Reasonable notice, with no fixed number. NoticeCheck reports the notice given and can only return Note, never Possible issue.";
   }
   const mn = r.minNotice;
-  const unit = mn.unit === "hours" ? "hours" : mn.unit === "business_days" ? "business days" : "calendar days";
-  const excl = mn.exclude?.length
-    ? `, not counting ${mn.exclude.map((e) => (e === "legal_holiday" ? "legal holidays" : `${e[0]!.toUpperCase()}${e.slice(1)}s`)).join(", ").replace(/, ([^,]*)$/, " and $1")}`
-    : "";
+  const excl = mn.exclude?.length ? `, not counting ${excludeWords(mn.exclude)}` : "";
   const day =
     mn.postingDayCounts === undefined && mn.unit !== "hours"
       ? " The law does not say whether the posting day counts, so NoticeCheck tries both readings and says Can't tell when they disagree."
@@ -38,7 +35,7 @@ function timingSummary(r: TimingRule): string {
     r.appliesOnlyIfScheduledAheadDays !== undefined
       ? ` Applies only to meetings scheduled at least ${r.appliesOnlyIfScheduledAheadDays} days ahead.`
       : "";
-  return `At least ${mn.value} ${unit} before the meeting${excl}.${ahead}${day}`;
+  return `At least ${amountWords(mn.value, mn.unit)} before the meeting${excl}.${ahead}${day}`;
 }
 
 const WEBSITE_WORDS: Record<TimingRule["websiteIsLegalPostingPlace"], string> = {
@@ -88,7 +85,6 @@ export default function RulesPage() {
                   </p>
                 ) : null}
                 <p>Website is the legal posting place: {WEBSITE_WORDS[r.websiteIsLegalPostingPlace]}</p>
-                {r.advisoryNote ? <p className="muted">{r.advisoryNote}</p> : null}
                 <p>
                   Citation: <Cite cite={r.cite} url={r.citeUrl} />. Last verified {formatDate(p.lastVerified)}.
                 </p>
@@ -107,7 +103,7 @@ export default function RulesPage() {
 
           <h3>Closed sessions</h3>
           <div data-rule="closed-session">
-            {p.closedSession.note ? <p>{p.closedSession.note}</p> : null}
+            <p>A body may close part of a meeting only for the purposes the law lists.</p>
             <p>
               {p.closedSession.requiresCitationOrAnnouncement
                 ? "The body must cite or announce the reason before closing the meeting."

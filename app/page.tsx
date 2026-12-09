@@ -1,3 +1,4 @@
+import * as React from "react";
 import Link from "next/link";
 import { getSeededRepo } from "@/data/seed";
 import { STATE_NAMES } from "@/components/format";

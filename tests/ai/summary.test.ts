@@ -32,4 +32,26 @@ describe("summarize", () => {
     const wrong = { lang: "en", text: "The council meets.", quotedTitles: [] };
     expect(await summarize(agenda, "es", { caller: fakeCaller(ok(wrong)).caller })).toBeNull();
   });
+
+  it("W9-5: a «» quote not in the agenda discards the summary", async () => {
+    const res = { lang: "es", text: "El consejo va a «Aprobar el presupuesto».", quotedTitles: [] };
+    expect(await summarize(agenda, "es", { caller: fakeCaller(ok(res)).caller })).toBeNull();
+  });
+
+  it("W9-5: a «» quote found word for word in the agenda is kept", async () => {
+    const res = { lang: "es", text: "El consejo va a «Approve the 2027 budget.»", quotedTitles: [] };
+    expect(await summarize(agenda, "es", { caller: fakeCaller(ok(res)).caller })).not.toBeNull();
+  });
+
+  it("W9-5: a ‘’ quote not in the agenda discards the summary", async () => {
+    const res = { lang: "en", text: "The council will ‘Raise taxes’.", quotedTitles: [] };
+    expect(await summarize(agenda, "en", { caller: fakeCaller(ok(res)).caller })).toBeNull();
+  });
+
+  it("W9-2: banned wording in summary text twice -> 2 calls and null", async () => {
+    const res = { lang: "en", text: "The council may have broke the law.", quotedTitles: [] };
+    const { caller, fn } = fakeCaller(ok(res));
+    expect(await summarize(agenda, "en", { caller })).toBeNull();
+    expect(fn).toHaveBeenCalledTimes(2);
+  });
 });
