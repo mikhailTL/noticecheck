@@ -66,7 +66,7 @@ docs/decisions/           decision records
   `details.downgradedFrom = "possible_issue"`. This affects the fixed rules marked
   `"unconfirmed"`: MA 48 h, NY 72 h and CA emergency 1 h (FL's reasonable rule never
   reaches this step; it returns `note` earlier). So the spec 5.3 / 6.3 MA example
-  comes out as a Note, not a Possible issue. This is intended for now; see `docs/decisions/0001-...`.
+  comes out as a Note, not a Possible issue. The owner decided to keep this (decision 0001, accepted).
   Tests for MA/NY should assert both `result` and `details.downgradedFrom`.
 - **NY 72-hour rule needs `meeting.scheduledAtLeastAWeekAhead === true`.** The NY pack's
   fixed rule has `appliesOnlyIfScheduledAheadDays: 7`. If the flag is unset or false,

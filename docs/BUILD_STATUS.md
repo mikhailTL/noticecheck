@@ -82,9 +82,10 @@ Four independent read-only agents re-checked the claims against the artifacts:
 
 ## Owner decisions (open)
 
-1. **0001: downgrade to Note when the website is not confirmed as the legal posting
-   place.** Affects MA 48h, NY 72h and CA emergency 1h. A downgraded Note also
-   contradicts spec 5.2's definition of Note. Options are in the decision record.
+1. **0001 is decided: keep the downgrade to Note** when the website is not confirmed
+   as the legal posting place (MA 48h, NY 72h, CA emergency 1h). Still to do: update
+   the spec 5.2 definition of Note and the 5.3 / 6.3 MA example to match, and confirm
+   the MA and NY posting rules if a source can be found.
 2. **Strict business-day reading (TX 551.043(a)).** The strict deadline is the start of
    the n-th counted day. Confirm.
 3. **Spec 6.2 says Florida is "never Possible issue"**, but the FL school-board 2-day

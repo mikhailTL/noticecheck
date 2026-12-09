@@ -1,6 +1,6 @@
 # 0001: When to downgrade a timing Possible issue to a Note
 
-- Status: open (current behavior is a holding choice)
+- Status: accepted, option 1 (owner decision, 2026-12-09)
 - Date: 2026-12-09
 - Decides: product owner (Mitran)
 - Code: `src/rules/evaluate.ts` (downgrade block), `websiteIsLegalPostingPlace` in `src/rules/packs/*.json`
@@ -74,10 +74,23 @@ reason).
    - Against: research time; the answer may differ by body or be "website is
      additional only", which leaves the question open. Can be done alongside 1 or 2.
 
-## Current choice
+## Decision
 
-Option 1 stays in the code until the owner decides. It is the safer default while
-nothing is published. Tests for MA/NY should assert both `result: "note"` and
+The owner chose **option 1: keep the downgrade** whenever `websiteIsLegalPostingPlace`
+is not `"yes"`. A late online notice in MA, NY, or a CA emergency is published as a
+Note, with `details.downgradedFrom: "possible_issue"` kept for reviewers and the
+evidence card.
+
+Follow-ups:
+- Spec 5.2's definition of Note ("no rule with a number applies") and the 5.3 / 6.3
+  MA example (shown as Possible issue) no longer match the product. The spec needs a
+  wording update to say a Note also covers "late online, but the legal posting place
+  is not confirmed".
+- Option 3 (confirming the MA and NY posting rules) is still worth doing; it can
+  turn a rule's value to `"yes"` with a citable source, which would end the downgrade
+  for that rule.
+
+The code already does this. Tests for MA/NY should assert both `result: "note"` and
 `downgradedFrom: "possible_issue"`, so switching to option 2 is a one-line change in
 `evaluate.ts` plus updating those assertions.
 

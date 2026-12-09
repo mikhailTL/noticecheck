@@ -47,7 +47,7 @@ Done in wave 0:
 
 Done in wave 1 (docs and config, commit 566675e):
 - [x] CLAUDE.md, `.claude/settings.json`, `.claude/rules/legal-rules.md`, PROGRESS.md.
-- [x] Decision records: 0001 (website posting-place downgrade, open for owner),
+- [x] Decision records: 0001 (website posting-place downgrade, accepted: keep it),
       0002 (holiday calendar, accepted for pilot; uncertain TX/MA days handled as
       alternative readings that can only yield Can't tell).
 
@@ -76,8 +76,9 @@ Done in wave 2 (commit a62e897) and wave 3 (commit e8e5c93):
 - Final state, verification output and known gaps: docs/BUILD_STATUS.md.
 
 Open decisions for the owner:
-- 0001 (still open): downgrade to Note when the posting place is unconfirmed
-  (current) vs only on "no" vs confirm MA/NY.
+- 0001: decided 2026-12-09, keep the downgrade to Note when the posting place is not
+  "yes". Follow-ups: update spec 5.2 / 5.3 / 6.3 wording to match; confirming the MA
+  and NY posting rules (option 3) is still open research.
 - Strict business-day reading (TX): confirm the new "start of the n-th counted day".
 - Spec 6.2 says Florida timing results are "only Note ... never Possible issue", but
   the FL school-board 2-day rule (s. 1001.372(2)(c), fixed, website "yes") can
